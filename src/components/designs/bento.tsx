@@ -4,7 +4,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
 import { ArrowUpRight, Building2, GraduationCap, HandHeart, Sparkles } from "lucide-react"
-import { DesignSwitcher } from "./switcher"
 import { CountUp, Reveal, TiltCard } from "@/components/motion"
 import { impactStats, stories } from "@/lib/impact"
 import { seed } from "@/lib/data"
@@ -175,7 +174,6 @@ export function Bento() {
         </div>
       </main>
       <div className="h-24" />
-      <DesignSwitcher />
     </div>
   )
 }
