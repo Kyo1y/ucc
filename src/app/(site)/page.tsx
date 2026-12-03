@@ -4,7 +4,6 @@ import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { seed } from "@/lib/data"
 import { Avatar } from "@/components/brand"
 import { ImpactSection } from "@/components/site/impact"
-import { DesignSwitcher } from "@/components/designs/switcher"
 
 const steps = [
   { n: "01", title: "Tell us the problem", body: "A five-minute form. No cost, no commitment. You get a tracking code right away." },
@@ -145,7 +144,6 @@ export default function Home() {
           </ul>
         </div>
       </section>
-      <DesignSwitcher />
     </>
   )
 }
