@@ -52,7 +52,7 @@ export const terms = pgTable("terms", {
 
 export const tasks = pgTable("tasks", {
     projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
-    taskNo: uuid("task_no").notNull(),
+    taskNo: uuid("task_no").notNull().defaultRandom(),
     deliverableNo: integer("deliverable_no"),
     title: text("title").notNull(),
     description: text("description"),

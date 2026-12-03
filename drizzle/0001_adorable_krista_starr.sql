@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ALTER COLUMN "task_no" SET DEFAULT gen_random_uuid();
