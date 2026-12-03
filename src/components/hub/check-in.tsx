@@ -17,7 +17,9 @@ export function CheckInView() {
   const me = useMe()
   const today = useToday()
   const mine = s.projects.filter((p) => (p.pmId === me.id || p.emId === me.id) && p.status !== "complete")
-  const [projectId, setProjectId] = useState(mine[0]?.id ?? "")
+  const [picked, setPicked] = useState(mine[0]?.id ?? "")
+  const projectId = mine.some((p) => p.id === picked) ? picked : (mine[0]?.id ?? "")
+  const setProjectId = setPicked
   const project = s.projects.find((p) => p.id === projectId)
   const [status, setStatus] = useState<Status>(project?.status && choices.includes(project.status) ? project.status : "on_track")
   const [done, setDone] = useState("")

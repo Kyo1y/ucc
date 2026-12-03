@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   BookOpen,
+  Compass,
+  Ellipsis,
   ChevronsUpDown,
   ClipboardCheck,
   FolderKanban,
@@ -20,6 +22,7 @@ import { Avatar, Mark } from "@/components/brand"
 import { roleLabel, type Role } from "@/lib/data"
 import { actions, unlock, useApp, useMe, useSync } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { HubTour } from "./tour"
 
 type NavItem = { href: string; label: string; icon: typeof Home; roles?: Role[] }
 export const hubNav: NavItem[] = [
@@ -51,6 +54,7 @@ export function HubShell({ children }: { children: React.ReactNode }) {
             <Link
               key={i.href}
               href={i.href}
+              data-tour={`nav-${i.label.toLowerCase().replace(" ", "-")}`}
               className={cn(
                 "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[14px] text-foreground/75 transition hover:bg-sidebar-accent hover:text-foreground",
                 active(i.href) && "bg-white font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04]",
@@ -80,15 +84,22 @@ export function HubShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile tab bar */}
       <nav className="glass fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-black/[0.06] pb-[env(safe-area-inset-bottom)] md:hidden">
-        {items.slice(0, 5).map((i) => (
-          <Link key={i.href} href={i.href} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted-foreground", active(i.href) && "text-primary")}>
+        {(items.length > 5 ? items.slice(0, 4) : items).map((i) => (
+          <Link
+            key={i.href}
+            href={i.href}
+            data-tour={`nav-${i.label.toLowerCase().replace(" ", "-")}`}
+            className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted-foreground", active(i.href) && "text-primary")}
+          >
             <i.icon className="size-5" />
             {i.label}
           </Link>
         ))}
+        {items.length > 5 && <MoreTab items={items.slice(4)} active={active} />}
       </nav>
 
       <CommandPalette />
+      <HubTour />
     </div>
   )
 }
@@ -123,6 +134,7 @@ function SearchButton() {
   return (
     <button
       onClick={() => window.dispatchEvent(new Event("ucc:palette"))}
+      data-tour="search"
       className="mt-5 mb-3 flex items-center gap-2 rounded-lg bg-black/[0.04] px-2.5 py-1.5 text-[13px] text-muted-foreground transition hover:bg-black/[0.06]"
     >
       <Search className="size-3.5" />
@@ -144,7 +156,7 @@ function UserSwitcher({ compact }: { compact?: boolean }) {
   }, [])
   const groups: Role[] = ["eboard", "pm", "analyst"]
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" data-tour="account">
       <button
         onClick={() => setOpen(!open)}
         className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-sidebar-accent", compact && "w-auto")}
@@ -166,6 +178,16 @@ function UserSwitcher({ compact }: { compact?: boolean }) {
             compact ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2",
           )}
         >
+          <button
+            onClick={() => {
+              setOpen(false)
+              window.dispatchEvent(new Event("ucc:tour"))
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-secondary"
+          >
+            <Compass className="size-4 text-primary" /> Take the tour
+          </button>
+          <div className="my-1 h-px bg-black/[0.06]" />
           <p className="px-2.5 pt-1.5 pb-1 text-[11px] text-muted-foreground">Preview the Hub as…</p>
           {groups.map((g) => (
             <div key={g} className="py-1">
@@ -227,6 +249,7 @@ function CommandPalette() {
     const people = s.members.map((m) => ({ label: m.name, hint: m.title ?? roleLabel[m.role], href: `/hub/people?m=${m.id}` }))
     const acts = [
       { label: "Submit weekly check-in", hint: "Action", href: "/hub/check-in" },
+      { label: "Take the tour", hint: "Help", href: "#tour" },
       { label: "View public site", hint: "Action", href: "/" },
     ]
     const all = [...acts, ...pages, ...projects, ...people]
@@ -238,6 +261,7 @@ function CommandPalette() {
   const go = (href: string) => {
     setOpen(false)
     setQ("")
+    if (href === "#tour") return window.dispatchEvent(new Event("ucc:tour"))
     router.push(href)
   }
   return (
@@ -278,5 +302,35 @@ function CommandPalette() {
         </ul>
       </div>
     </div>
+  )
+}
+
+function MoreTab({ items, active }: { items: NavItem[]; active: (href: string) => boolean }) {
+  const [open, setOpen] = useState(false)
+  const on = items.some((i) => active(i.href))
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className={cn("flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] text-muted-foreground", on && "text-primary")}>
+        <Ellipsis className="size-5" />
+        More
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/20" onClick={() => setOpen(false)}>
+          <div className="animate-in slide-in-from-bottom-4 absolute inset-x-3 bottom-3 rounded-3xl bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            {items.map((i) => (
+              <Link
+                key={i.href}
+                href={i.href}
+                data-tour={`nav-${i.label.toLowerCase().replace(" ", "-")}`}
+                onClick={() => setOpen(false)}
+                className={cn("flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[16px]", active(i.href) && "bg-secondary font-medium")}
+              >
+                <i.icon className="size-5 text-muted-foreground" /> {i.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   )
 }

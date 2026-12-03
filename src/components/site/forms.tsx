@@ -185,7 +185,7 @@ export function MentorForm() {
           <input required className="field" value={f.name} onChange={set("name")} autoComplete="name" />
         </Field>
         <Field label="Class of">
-          <input required inputMode="numeric" className="field" value={f.year} onChange={set("year")} placeholder="2018" />
+          <input required inputMode="numeric" pattern="(19|20)[0-9]{2}" title="Four-digit class year" maxLength={4} className="field" value={f.year} onChange={set("year")} placeholder="2018" />
         </Field>
       </div>
       <Field label="Email">

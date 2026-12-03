@@ -88,6 +88,7 @@ export function TodayView() {
       )}
 
       <div className="grid gap-x-10 lg:grid-cols-[1.4fr_1fr]">
+        <div data-tour="tasks">
         <Section title="Your tasks" aside={<span className="text-[13px] text-muted-foreground">{mine.length} open</span>}>
           {mine.length ? (
             <ul className="surface divide-y divide-black/[0.05]">
@@ -99,6 +100,7 @@ export function TodayView() {
             <Empty>You’re all caught up.</Empty>
           )}
         </Section>
+        </div>
 
         <Section title="Coming up">
           <ul className="surface divide-y divide-black/[0.05]">

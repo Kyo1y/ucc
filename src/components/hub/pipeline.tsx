@@ -59,6 +59,7 @@ function Board<T extends { id: string }, S extends string>({
   stageOf,
   render,
   advance,
+  close,
 }: {
   stages: S[]
   label: Record<S, string>
@@ -66,6 +67,7 @@ function Board<T extends { id: string }, S extends string>({
   stageOf: (t: T) => S
   render: (t: T) => React.ReactNode
   advance: (t: T, to: S) => void
+  close?: (t: T) => void
 }) {
   return (
     <div className="reveal -mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-4 md:mx-0 md:px-0">
@@ -81,17 +83,32 @@ function Board<T extends { id: string }, S extends string>({
               {col.map((t) => (
                 <div key={t.id} className="rounded-xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-black/[0.04]">
                   {render(t)}
-                  {next && (
-                    <button
-                      onClick={() => {
-                        advance(t, next)
-                        toast(`Moved to ${label[next]}`)
-                      }}
-                      className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-primary"
-                    >
-                      {label[next]} <ArrowRight className="size-3.5" />
-                    </button>
-                  )}
+                  <div className="mt-3 flex items-center justify-between">
+                    {next ? (
+                      <button
+                        onClick={() => {
+                          advance(t, next)
+                          toast(`Moved to ${label[next]}`)
+                        }}
+                        className="inline-flex items-center gap-1 text-[13px] font-medium text-primary"
+                      >
+                        {label[next]} <ArrowRight className="size-3.5" />
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    {close && (
+                      <button
+                        onClick={() => {
+                          close(t)
+                          toast("Closed")
+                        }}
+                        className="text-[12px] text-muted-foreground hover:text-destructive"
+                      >
+                        Close
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -112,6 +129,7 @@ function Partners() {
       items={s.leads}
       stageOf={(l) => l.stage}
       advance={(l, to) => actions.setLeadStage(l.id, to)}
+      close={(l) => actions.setLeadStage(l.id, "passed")}
       render={(l) => (
         <>
           <div className="flex items-start justify-between gap-2">
@@ -142,6 +160,7 @@ function Applicants() {
       items={s.applicants}
       stageOf={(a) => a.stage}
       advance={(a, to) => actions.setApplicantStage(a.id, to)}
+      close={(a) => actions.setApplicantStage(a.id, "declined")}
       render={(a) => (
         <>
           <div className="flex items-center gap-2.5">

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { useState } from "react"
 import { Menu, X } from "lucide-react"
 import { Wordmark } from "@/components/brand"
+import { OpenWelcome } from "@/components/site/welcome"
 import { cn } from "@/lib/utils"
 
 const links = [
@@ -80,6 +81,7 @@ export function SiteFooter() {
           <Link className="block hover:text-foreground" href="/work">Our work</Link>
           <Link className="block hover:text-foreground" href="/people">People &amp; alumni</Link>
           <Link className="block hover:text-foreground" href="/track">Track a request</Link>
+          <OpenWelcome className="block text-left hover:text-foreground" />
         </div>
         <div className="space-y-2">
           <p className="font-medium text-foreground">Contact</p>

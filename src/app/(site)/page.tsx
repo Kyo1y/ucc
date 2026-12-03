@@ -3,6 +3,8 @@ import Link from "next/link"
 import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { seed } from "@/lib/data"
 import { Avatar } from "@/components/brand"
+import { ImpactSection } from "@/components/site/impact"
+import { DesignSwitcher } from "@/components/designs/switcher"
 
 const steps = [
   { n: "01", title: "Tell us the problem", body: "A five-minute form. No cost, no commitment. You get a tracking code right away." },
@@ -20,12 +22,6 @@ const offers = [
 export default function Home() {
   const work = seed.projects.filter((p) => p.public && p.sector !== "Internal").slice(0, 3)
   const mentors = seed.mentors.slice(0, 4)
-  const stats = [
-    { k: "Active projects", v: String(seed.projects.filter((p) => p.status !== "complete").length) },
-    { k: "Sectors", v: String(new Set(seed.projects.map((p) => p.sector)).size) },
-    { k: "Weeks per engagement", v: "8–12" },
-    { k: "Cost to partners", v: "$0" },
-  ]
 
   return (
     <>
@@ -55,18 +51,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <dl className="grid grid-cols-2 gap-y-10 sm:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.k} className="flex flex-col-reverse text-center">
-              <dt className="mt-1 text-[13px] text-muted-foreground">{s.k}</dt>
-              <dd className="text-4xl font-semibold tracking-tight tabular-nums">{s.v}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="h-24" />
+      <ImpactSection />
 
-      <section className="border-y border-black/[0.06] bg-white">
+      <section className="border-b border-black/[0.06] bg-white">
         <div className="mx-auto max-w-6xl px-5 py-24">
           <p className="eyebrow">For partners</p>
           <h2 className="headline mt-3 max-w-xl">Free consulting, run like a real firm.</h2>
@@ -157,6 +145,7 @@ export default function Home() {
           </ul>
         </div>
       </section>
+      <DesignSwitcher />
     </>
   )
 }
