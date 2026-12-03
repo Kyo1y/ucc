@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UCC Platform
 
-## Getting Started
+The website and internal Hub for the **Union Consulting Collaborative**.
 
-First, run the development server:
+- **Public site** for partners, students and alumni: home, our work, people, partner intake, join, mentor signup, and status tracking by code.
+- **Member Hub** (`/hub`) for analysts, PMs and the e-board: Today, the master project tracker, the 2-minute weekly check-in, pipeline, people and KPI scoreboard, training modules, and automations.
+
+The structure follows how UCC already runs: the Constitution's roles, the SOW template (goals → roles → milestones → chain of command → deliverables), the Master Project Tracker columns, and the Winter 2027 Game Plan (weekly check-ins, a 14-day client-contact flag, a mentor on every project, e-board KPIs).
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Use the account menu at the bottom of the Hub sidebar to preview it as an analyst, PM, or e-board member.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How data works today
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`src/lib/store.ts` is a small client store. Components only touch `useApp()` and `actions`, so swapping in a real backend means replacing the action bodies with API calls.
 
-## Learn More
+| Mode | When | Behavior |
+| --- | --- | --- |
+| Local | No env vars | Everything persists in the browser. Great for demos. |
+| Shared | `BLOB_READ_WRITE_TOKEN` set | The Hub syncs one private JSON document in Vercel Blob, so the whole club sees the same tracker. Optional `HUB_PASSCODE` gates it. |
 
-To learn more about Next.js, take a look at the following resources:
+Public pages never read Hub data. Forms post to `/api/submit` (append-only), and `/api/track` returns only a request's stage.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Integrations
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+All optional, all switched on by env vars (see `.env.example`):
 
-## Deploy on Vercel
+- **Slack**: `SLACK_WEBHOOK_URL` posts check-ins, flags, new requests, and the digest.
+- **Email**: `RESEND_API_KEY` + `NOTIFY_FROM` send partner/applicant confirmations and the e-board digest.
+- **Cron** (`vercel.json`): Monday digest, Sunday check-in reminder, daily 14-day contact flags. Protected by `CRON_SECRET`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Where things live
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/(site)/        public pages
+src/app/hub/           member hub routes
+src/app/api/           state, submit, track, notify, cron
+src/components/hub/    hub views
+src/components/site/   public nav + forms
+src/lib/data.ts        domain model + seed data (placeholder people)
+src/lib/insights.ts    flags, coverage, digest
+src/lib/store.ts       client store + actions
+```
+
+> Seed people are placeholders because this repo is public. Load real rosters into storage, not git.
