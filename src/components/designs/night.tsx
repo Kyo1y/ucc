@@ -4,7 +4,6 @@ import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight } from "lucide-react"
-import { DesignSwitcher } from "./switcher"
 import { Reveal, TiltCard } from "@/components/motion"
 import { dollarValue, impactStats, stories } from "@/lib/impact"
 import { seed } from "@/lib/data"
@@ -167,7 +166,6 @@ export function Night() {
           </p>
         </Link>
       </section>
-      <DesignSwitcher dark />
     </div>
   )
 }
