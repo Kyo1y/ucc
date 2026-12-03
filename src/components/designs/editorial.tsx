@@ -1,20 +1,17 @@
-import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { Instrument_Serif } from "next/font/google"
-import { DesignSwitcher } from "@/components/designs/switcher"
 import { CountUp, Reveal } from "@/components/motion"
 import { dollarValue, impactStats, stories } from "@/lib/impact"
 import { seed } from "@/lib/data"
 
 const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" })
 
-export const metadata: Metadata = { title: "Design B · Editorial", robots: { index: false } }
 
 const ink = "#2a1a14"
 const paper = "#f4eee4"
 
-export default function Editorial() {
+export function Editorial() {
   const projects = seed.projects.filter((p) => p.public).slice(0, 4)
   return (
     <div className={`${serif.variable} min-h-dvh`} style={{ background: paper, color: ink }}>
@@ -141,7 +138,6 @@ export default function Editorial() {
         </Link>
       </section>
       <footer className="mx-auto max-w-6xl px-6 py-10 pb-28 text-[13px] opacity-60">ucconsulting@union.edu · Union College, Schenectady</footer>
-      <DesignSwitcher />
     </div>
   )
 }
