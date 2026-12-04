@@ -17,7 +17,7 @@ export async function createProject(input: CreateProjectInput): Promise<WriteRes
         const pg = e instanceof DrizzleQueryError && e.cause instanceof postgres.PostgresError ? e.cause : null;
         
         // if such client doesn't exist
-        if (pg?.code == "23503" && pg.constraint_name == "proejcts_client_id_clients_id_fk") {
+        if (pg?.code == "23503" && pg.constraint_name == "projects_client_id_clients_id_fk") {
             return { ok: false as const, res: "client_not_found" }
         }
         // unexpected
