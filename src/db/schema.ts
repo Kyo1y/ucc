@@ -1,8 +1,8 @@
-import { pgTable, pgEnum, uuid, text, timestamp, primaryKey, date, check, integer, foreignKey, AnyPgColumn, bigint } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, text, timestamp, primaryKey, date, check, integer, foreignKey, AnyPgColumn, bigint, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 export const memberRole = pgEnum("member_role", ["member", "eboard", "alumni"]);
-export const memberStatus = pgEnum("member_status", ["invited", "active", "inactive", "disabled"]);
+export const memberStatus = pgEnum("member_status", ["invited", "active", "disabled"]);
 export const projectRole = pgEnum("project_role", ["analyst", "manager"]);
 export const projectStatus = pgEnum("project_status", ["open", "ongoing", "closed", "completed"]);
 export const taskStatus = pgEnum("task_status", ["ongoing", "completed", "cancelled"]);
@@ -22,12 +22,15 @@ export const clients = pgTable("clients", {
 export const members = pgTable("members", {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
-    email: text("email").notNull().unique(),
+    email: text("email").notNull(),
     phone: text("phone"),
     role: memberRole("role").notNull().default("member"),
     status: memberStatus("status").notNull().default("invited"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+},
+(t) => [
+    uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),
+]);
 
 export const projects = pgTable("projects", {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -65,7 +68,7 @@ export const tasks = pgTable("tasks", {
         name: "tasks_project_deliverable_fk",
         columns: [t.projectId, t.deliverableNo], 
         foreignColumns: [sowDeliverables.projectId, sowDeliverables.deliverableNo] 
-    }).onDelete("restrict"),
+    }).onDelete("cascade"),
 ]
 );
 
@@ -127,7 +130,7 @@ export const projectSow = pgTable("project_sow", {
     staffAdvisorEmail: text("staff_advisor_email"),
 
     readyAt: timestamp("ready_at", { withTimezone: true }),  // becomes the PM's signature date
-    signedFileId: uuid("signed_file_id").references((): AnyPgColumn => files.id, { onDelete: "set null" }),                // the uploaded signed PDF in Supabase Storage
+    signedFileId: uuid("signed_file_id").references((): AnyPgColumn => files.id, { onDelete: "set null" }),                // the uploaded signed PDF in Drive
     signedAt: timestamp("signed_at", { withTimezone: true }),
 
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -150,7 +153,6 @@ export const sowMilestones = pgTable("sow_milestones", {
 (t) => [
     check("sow_milestones_target_range",
         sql`${t.targetEnd} is null or (${t.targetStart} is not null and ${t.targetEnd} >= ${t.targetStart})`),
-
 ]);
 
 export const sowDeliverables = pgTable("sow_deliverables", {
@@ -181,7 +183,7 @@ export const files = pgTable("files", {
     name: text("name").notNull(),          // original filename, shown in the UI
     mimeType: text("mime_type"),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
-    uploadedBy: uuid("uploaded_by").notNull().references(() => members.id, { onDelete: "restrict" }),
+    uploadedBy: uuid("uploaded_by").references(() => members.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 },
 (t) => [
