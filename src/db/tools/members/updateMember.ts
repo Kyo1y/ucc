@@ -5,19 +5,17 @@ import type { WriteRes } from "../types/writeRes";
 import postgres from "postgres";
 
 type UpdateMemberInput = Pick<typeof members.$inferSelect, "id">
-    & Partial<Pick<typeof members.$inferInsert, "name" | "email" | "phone" | "role" | "status">>;
+    & Partial<Pick<typeof members.$inferInsert, "name" | "email" | "phone" | "role" | "status" | "googleSub">>;
 
 export async function updateMember(input: UpdateMemberInput): Promise<WriteRes> {
-    const { id, ...fields } = input;
+    const { id, email, ...fields } = input;
     // drizzle throws on an empty set()
-    if (Object.values(fields).every((v) => v === undefined))
-        return {
-            ok: false as const,
-            res: "nothing_to_update" as const
-        };
+    if (email === undefined && Object.values(fields).every(v => v === undefined)) {
+        return { ok: false, res: "nothing_to_update" };
+    };
 
     try {
-        const [member] = await db.update(members).set(fields).where(eq(members.id, id)).returning();
+        const [member] = await db.update(members).set({ email: email?.toLowerCase(), ...fields}).where(eq(members.id, id)).returning();
         // if member doesn't exist
         if (!member)
             return {
@@ -38,6 +36,7 @@ export async function updateMember(input: UpdateMemberInput): Promise<WriteRes> 
             };
 
         // unexpected
+        console.error("Updating Member Failed", e);
         throw e;
     }
 }

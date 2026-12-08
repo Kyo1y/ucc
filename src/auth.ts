@@ -1,0 +1,26 @@
+import NextAuth from "next-auth";
+import Google from "next-auth/providers/google";
+import { selectMember } from "./db/tools/members/selectMember";
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+    providers: [Google({
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET
+    })],
+    pages: {
+        error: "/auth/error",
+    },
+    callbacks: {
+        async signIn({ account, profile }) {
+            if (account?.provider !== 'google' || !profile?.email) return false;
+            const member = await selectMember({ email: profile.email, googleSub: profile?.sub });
+            if (!member.ok) {
+                return `/auth/denied?reason=not_found`;
+            };
+            if (member.res.status === "disabled") {
+                return `/auth/denied?reason=disabled`
+            };
+            return true;
+        },
+    },
+});

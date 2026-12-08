@@ -10,8 +10,9 @@ type AddMemberInput = Pick<
 >;
 
 export async function addMember(input: AddMemberInput): Promise<WriteRes> {
+    const { email, ...fields } = input;
     try {
-        const [member] = await db.insert(members).values(input).returning();
+        const [member] = await db.insert(members).values({ email: email.toLowerCase(), ...fields}).returning();
         return {
             ok: true as const,
             res: member
@@ -26,6 +27,7 @@ export async function addMember(input: AddMemberInput): Promise<WriteRes> {
             };
 
         // unexpected
+        console.error("Adding Member Failed", e);
         throw e;
     }
 }
