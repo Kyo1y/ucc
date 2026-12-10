@@ -22,5 +22,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             };
             return true;
         },
+        async jwt({ token, account, profile }) {
+            if (account?.provider === "google" && profile?.email) {
+                const member = await selectMember({ email: profile.email, googleSub: profile.sub });
+                if (!member.ok) return null;
+                token.memberId = member.res.id;
+            }
+            return token;
+        },
+        session({ session, token }) {
+            if (typeof token.memberId == 'string') {
+                session.user.memberId = token.memberId;
+            }
+            return session;
+        }
     },
 });
