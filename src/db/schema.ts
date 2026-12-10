@@ -28,6 +28,7 @@ export const members = pgTable("members", {
     status: memberStatus("status").notNull().default("invited"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     googleSub: text("google_sub").unique(),
+    googlePermissionId: text("google_permission_id").unique(),
 },
 (t) => [
     uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),
@@ -212,15 +213,4 @@ export const files = pgTable("files", {
     check("files_url_format", sql`${t.url} ~ '^https?://'`),
     check("files_size_positive", sql`${t.sizeBytes} is null or ${t.sizeBytes} >= 0`),
 ]);
-
-export const googleConnection = pgTable("google_connection", {
-    id: integer("id").primaryKey().default(1),
-    googleEmail: text("google_email").notNull(),             // which account is connected
-    refreshTokenEncrypted: text("refresh_token_encrypted").notNull(),
-    scope: text("scope").notNull(),                          // what Google actually granted
-    connectedBy: uuid("connected_by").references(() => members.id, { onDelete: "set null" }),
-    connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
-},
-(t) => [check("google_connection_single_row", sql`${t.id} = 1`)]
-);
 
