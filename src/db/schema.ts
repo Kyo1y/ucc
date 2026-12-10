@@ -27,6 +27,7 @@ export const members = pgTable("members", {
     role: memberRole("role").notNull().default("member"),
     status: memberStatus("status").notNull().default("invited"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    googleSub: text("google_sub").unique(),
 },
 (t) => [
     uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),

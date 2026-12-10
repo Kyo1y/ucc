@@ -39,6 +39,7 @@ export async function deleteMember(input: DeleteMemberInput): Promise<WriteRes> 
             };
 
         // unexpected
+        console.error("Deleting Member Failed", e);
         throw e;
     }
 }
