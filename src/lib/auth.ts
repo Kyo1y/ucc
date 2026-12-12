@@ -1,37 +1,39 @@
 import { auth } from "@/auth";
 import { selectFile } from "@/db/tools/files/selectFile";
 import { selectMember } from "@/db/tools/members/selectMember";
-import { isInProject } from "@/db/tools/projectMembers/isInProject";
-import { isInTask } from "@/db/tools/taskMembers/isInTask";
+import { getMemberProjectIds } from "./projects";
+import { getAssignedTasks } from "./tasks";
+import { getUserFiles } from "./files";
+
+
+async function getProjectRole(userId: string, projectId: string) {
+    const memberships = await getMemberProjectIds(userId);
+    return memberships.find(m => m.projectId === projectId)?.projectRole ?? null;
+};
+
+async function isInTask(userId: string, projectId: string, taskNo: string) {
+    const tasks = await getAssignedTasks(userId);
+    return (tasks.some(t => t.taskNo === taskNo && t.projectId === projectId));
+};
 
 
 async function isProjectManager(userId: string, projectId: string) {
-    const projectAssignment = await isInProject({ memberId: userId, projectId });
-    if (!projectAssignment.ok) {
-        return false;
-    };
-    if (projectAssignment.res.projectRole !== "manager") {
-        return false;
-    };
-    return true;
+    const role = await getProjectRole(userId, projectId);
+    return role === "manager";
 };
 
 async function isManagerOrTaskAssignee(userId: string, projectId: string, taskId: string) {
-    const projectAssignment = await isInProject({ memberId: userId, projectId });
-    if (!projectAssignment.ok) {
-        return false;
-    };
-    if (projectAssignment.res.projectRole == "manager") {
-        return true;
-    };
-    const taskAssignment = await isInTask({ memberId: userId, projectId, taskNo: taskId });
-    if (!taskAssignment.ok) {
-        return false;
-    };
-    return true;
+    const pm = await isProjectManager(userId, projectId);
+    return pm || await isInTask(userId, projectId, taskId);
 };
 
 async function isManagerOrUploader(userId: string, fileId: string) {
+    const userFiles = await getUserFiles(userId);
+    const uploader = userFiles.find(f => f.id === fileId) ?? null;
+    if (uploader) {
+        return true;
+    }
+
     const file = await selectFile({ id: fileId });
     if (!file.ok) {
         return false;
@@ -40,20 +42,16 @@ async function isManagerOrUploader(userId: string, fileId: string) {
     if (!file.res.projectId) {
         return false;
     };
-    const projectAssignment = await isInProject({ memberId: userId, projectId: file.res.projectId });
-    if (!projectAssignment.ok) {
-        return false;
-    };
-    if (projectAssignment.res.projectRole == "manager") {
-        return true;
-    };
-    if (file.res.uploadedBy !== userId) {
-        return false;
-    };
-    return true;
+
+    return await isProjectManager(userId, file.res.projectId);
 };
 
 async function isFileProjectManager(userId: string, fileId: string) {
+    const files = await getUserFiles(userId);
+    const projectId = files.find(f => f.id === fileId)?.projectId ?? null;
+    if (projectId) {
+        return await isProjectManager(userId, projectId);
+    };
     const file = await selectFile({ id: fileId });
     if (!file.ok) {
         return false;
@@ -62,16 +60,13 @@ async function isFileProjectManager(userId: string, fileId: string) {
     if (!file.res.projectId) {
         return false;
     };
-    return isProjectManager(userId, file.res.projectId);
+    return await isProjectManager(userId, file.res.projectId);
 };
 
 const policies = {
     "project:wide-upload": async (userId: string, projectId: string) => {
-        const assignment = await isInProject({ memberId: userId, projectId });
-        if (!assignment.ok) {
-            return false;
-        };
-        return true;
+        const role = await getProjectRole(userId, projectId);
+        return role !== null;
     },
     "project:task-upload": isManagerOrTaskAssignee,
     "project:add-analyst": isProjectManager,
@@ -90,6 +85,8 @@ const policies = {
     "file:update-name": isManagerOrUploader,
     "file:move": isFileProjectManager,
 } satisfies Record<string, (userId: string, ...args: string[]) => Promise<boolean>>;
+
+export const ACTIONS = Object.keys(policies) as Action[];
 
 type Action = keyof typeof policies;
 type Policy = (userId: string, ...args: string[]) => Promise<boolean>;
@@ -116,6 +113,9 @@ export async function authorize<A extends Action>(
         return true;
     };
     const policy: Policy = policies[action];
+    if (!policy) {
+        return false;
+    };
 
     return policy(user.res.id, ...args);
 };
