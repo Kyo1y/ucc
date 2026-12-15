@@ -1,0 +1,23 @@
+import { db } from "@/db";
+import { cacheTag } from "next/cache";
+import { milestoneDeliverables, sowMilestones } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+export async function listProjectDeliverables(projectId: string) {
+    "use cache";
+    cacheTag(`project:${projectId}:deliverables`);
+
+    // grouped by milestone, in display order within each
+    return await db.select().from(milestoneDeliverables).where(
+        eq(milestoneDeliverables.projectId, projectId)
+    ).orderBy(milestoneDeliverables.milestoneId, milestoneDeliverables.position);
+}
+
+export async function listProjectMilestones(projectId: string) {
+    "use cache";
+    cacheTag(`project:${projectId}:milestones`);
+
+    return await db.select().from(sowMilestones).where(
+        eq(sowMilestones.projectId, projectId)
+    ).orderBy(sowMilestones.position);
+}

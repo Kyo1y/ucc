@@ -1,17 +1,13 @@
 import { db } from "@/db";
-import { projectSow, sowMilestones } from "../../schema";
-import { DrizzleQueryError, eq } from "drizzle-orm";
+import { sow, sowMilestones } from "../../schema";
+import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
-import postgres from "postgres";
 
-type UpdateMilestoneInput = Pick<typeof sowMilestones.$inferSelect, "id">
-    & Partial<Pick<
-        typeof sowMilestones.$inferInsert,
-        "milestone" | "description" | "targetStart" | "targetEnd"
-    >>;
+type UpdateMilestoneInput = Pick<typeof sowMilestones.$inferSelect, "projectId" | "id">
+    & Partial<Pick<typeof sowMilestones.$inferInsert, "title" | "description">>;
 
 export async function updateMilestone(input: UpdateMilestoneInput): Promise<WriteRes> {
-    const { id, ...fields } = input;
+    const { projectId, id, ...fields } = input;
     // drizzle throws on an empty set()
     if (Object.values(fields).every((v) => v === undefined))
         return {
@@ -19,53 +15,36 @@ export async function updateMilestone(input: UpdateMilestoneInput): Promise<Writ
             res: "nothing_to_update" as const
         };
 
-    try {
-        return await db.transaction(async (tx) => {
-            const [existing] = await tx.select({ projectId: sowMilestones.projectId })
-                .from(sowMilestones)
-                .where(eq(sowMilestones.id, id));
-            if (!existing)
-                return {
-                    ok: false as const,
-                    res: "milestone_not_found" as const
-                };
-
-            // lock the SOW so it can't be marked ready while we edit
-            const [sow] = await tx.select({ status: projectSow.status })
-                .from(projectSow)
-                .where(eq(projectSow.projectId, existing.projectId))
-                .for("update");
-            if (sow.status !== "draft")
-                return {
-                    ok: false as const,
-                    res: "sow_not_draft" as const
-                };
-
-            const [milestone] = await tx.update(sowMilestones)
-                .set(fields)
-                .where(eq(sowMilestones.id, id))
-                .returning();
-            // if the milestone was deleted while we waited for the lock
-            if (!milestone)
-                return {
-                    ok: false as const,
-                    res: "milestone_not_found" as const
-                };
-            return {
-                ok: true as const,
-                res: milestone
-            };
-        });
-    } catch (e) {
-        const pg = e instanceof DrizzleQueryError && e.cause instanceof postgres.PostgresError ? e.cause : null;
-        // if end date is set without a start, or comes before it
-        if (pg?.code === "23514" && pg.constraint_name === "sow_milestones_target_range")
+    return db.transaction(async (tx) => {
+        // lock the SOW so it can't be marked ready while we edit
+        const [existing] = await tx.select({ status: sow.status })
+            .from(sow)
+            .where(eq(sow.projectId, projectId))
+            .for("update");
+        if (!existing)
             return {
                 ok: false as const,
-                res: "invalid_target_range" as const
+                res: "sow_not_found" as const
+            };
+        if (existing.status !== "draft")
+            return {
+                ok: false as const,
+                res: "sow_not_draft" as const
             };
 
-        // unexpected
-        throw e;
-    }
+        const [milestone] = await tx.update(sowMilestones)
+            .set(fields)
+            .where(and(eq(sowMilestones.projectId, projectId), eq(sowMilestones.id, id)))
+            .returning();
+        // if the milestone doesn't exist in this SOW
+        if (!milestone)
+            return {
+                ok: false as const,
+                res: "milestone_not_found" as const
+            };
+        return {
+            ok: true as const,
+            res: milestone
+        };
+    });
 }
