@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { selectMember } from "./db/tools/members/selectMember";
+import { updateMember } from "./db/tools/members/updateMember";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
     providers: [Google({
@@ -8,6 +9,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         clientSecret: process.env.GOOGLE_CLIENT_SECRET
     })],
     pages: {
+        signIn: "/login",
         error: "/auth/error",
     },
     callbacks: {
@@ -20,6 +22,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             if (member.res.status === "disabled") {
                 return `/auth/denied?reason=disabled`
             };
+            if (member.res.status !== "active") {
+                await updateMember({ id: member.res.id, status: "active"});
+            }
             return true;
         },
         async jwt({ token, account, profile }) {
