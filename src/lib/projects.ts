@@ -4,7 +4,7 @@ import { projects, projectMembers } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
 
 export async function listActiveProjects() {
-    "use cache: remote";
+    "use cache";
     cacheTag("projects");
 
     return await db.select().from(projects).where(
@@ -16,7 +16,7 @@ export async function listActiveProjects() {
 };
 
 export async function getMemberProjectIds(memberId: string) {
-    "use cache: remote";
+    "use cache";
     cacheTag(`member-projects:${memberId}`);
 
     return await db.select({ 

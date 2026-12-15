@@ -4,7 +4,7 @@ import { files } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function getUserFiles(userId: string) {
-    "use cache: remote"
+    "use cache"
     cacheTag(`files:${userId}`);
 
     const userFiles = await db.select({ 
@@ -15,4 +15,13 @@ export async function getUserFiles(userId: string) {
     .where(eq(files.uploadedBy, userId));
 
     return userFiles;
+}
+
+export async function listProjectFiles(projectId: string) {
+    "use cache";
+    cacheTag(`project:${projectId}:files`);
+
+    return await db.select().from(files).where(
+        eq(files.projectId, projectId)
+    );
 }
