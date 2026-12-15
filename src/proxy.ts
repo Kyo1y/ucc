@@ -3,9 +3,7 @@ import { auth } from "@/auth";
 
 export default auth((req) => {
     if (!req.auth) {
-        const signInUrl = new URL("/api/auth/signin", req.url);
-        signInUrl.searchParams.set("callbackUrl", req.url);
-        return NextResponse.redirect(signInUrl);
+        return NextResponse.redirect(new URL("/login", req.url));
     };
 });
 

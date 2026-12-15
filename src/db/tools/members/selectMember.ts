@@ -20,10 +20,6 @@ export async function selectMember(input: SelectMemberInput): Promise<WriteRes> 
         }
         const [member] = await db.select().from(members).where(query);
 
-        if(!member) {
-            return { ok: false as const, res: 'Such Member Does Not Exist' as const }
-        }
-
         if (!member && input.id) {
             return {
                 ok: false as const,
@@ -40,7 +36,12 @@ export async function selectMember(input: SelectMemberInput): Promise<WriteRes> 
                 return { ok: true as const, res: member };
             }
             return { ok: false as const, res: 'User with such sub not found. Check if they are still "invited"' }
+        };
+        
+        if(!member) {
+            return { ok: false as const, res: 'Such Member Does Not Exist' as const }
         }
+
         return { ok: true as const, res: member };
     } catch (e) {
         // unexpected
