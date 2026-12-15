@@ -106,6 +106,7 @@ const MANAGER_ONLY = [
     "project:add-analyst",
     "project:remove-analyst",
     "project:sow",
+    "project:deliverable-status",
     "project:assign-task",
     "project:create-task",
     "project:unassign-task",
