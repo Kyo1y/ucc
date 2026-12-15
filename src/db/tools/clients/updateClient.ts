@@ -4,7 +4,11 @@ import { eq } from "drizzle-orm";
 import { WriteRes } from "../types/writeRes";
 
 type UpdateClientInput = Pick<typeof clients.$inferSelect, "id">
-    & Partial<Pick<typeof clients.$inferInsert, "name" | "email" | "phone">>;
+    & Partial<Pick<
+        typeof clients.$inferInsert,
+        "name" | "email" | "phone" | "contactName"
+        | "secondaryContactName" | "secondaryEmail" | "secondaryPhone"
+    >>;
 
 export async function updateClient(input: UpdateClientInput): Promise<WriteRes> {
     const { id, ...fields } = input;

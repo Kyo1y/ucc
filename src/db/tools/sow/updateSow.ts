@@ -1,17 +1,15 @@
 import { db } from "@/db";
-import { projectSow } from "../../schema";
+import { sow } from "../../schema";
 import { and, DrizzleQueryError, eq } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 import postgres from "postgres";
 
-type UpdateSowInput = Pick<typeof projectSow.$inferSelect, "projectId">
+type UpdateSowInput = Pick<typeof sow.$inferSelect, "projectId">
     & Partial<Pick<
-        typeof projectSow.$inferInsert,
-        "clientGoals" | "studentGoals"
-        | "clientMeetingSchedule" | "internalMeetingSchedule"
-        | "executiveManagerId" | "gaDirectorId" | "executiveDirectorId"
-        | "kenneyCenterAdvisorName" | "kenneyCenterAdvisorEmail"
-        | "staffAdvisorName" | "staffAdvisorEmail"
+        typeof sow.$inferInsert,
+        "execDirector" | "directorGa" | "execManager" | "advisor"
+        | "studentGoals" | "clientResponsibilities"
+        | "clientSync" | "teamSync"
     >>;
 
 export async function updateSow(input: UpdateSowInput): Promise<WriteRes> {
@@ -25,20 +23,20 @@ export async function updateSow(input: UpdateSowInput): Promise<WriteRes> {
 
     try {
         // only drafts can be edited
-        const [sow] = await db.update(projectSow)
+        const [updated] = await db.update(sow)
             .set(fields)
-            .where(and(eq(projectSow.projectId, projectId), eq(projectSow.status, "draft")))
+            .where(and(eq(sow.projectId, projectId), eq(sow.status, "draft")))
             .returning();
-        if (sow)
+        if (updated)
             return {
                 ok: true as const,
-                res: sow
+                res: updated
             };
 
         // nothing updated: either the SOW doesn't exist or it isn't a draft
-        const [existing] = await db.select({ status: projectSow.status })
-            .from(projectSow)
-            .where(eq(projectSow.projectId, projectId));
+        const [existing] = await db.select({ status: sow.status })
+            .from(sow)
+            .where(eq(sow.projectId, projectId));
         if (!existing)
             return {
                 ok: false as const,
@@ -52,9 +50,9 @@ export async function updateSow(input: UpdateSowInput): Promise<WriteRes> {
         const pg = e instanceof DrizzleQueryError && e.cause instanceof postgres.PostgresError ? e.cause : null;
         // if a chosen e-board member doesn't exist
         if (pg?.code === "23503" && (
-            pg.constraint_name === "project_sow_executive_manager_id_members_id_fk" ||
-            pg.constraint_name === "project_sow_ga_director_id_members_id_fk" ||
-            pg.constraint_name === "project_sow_executive_director_id_members_id_fk"
+            pg.constraint_name === "sow_exec_director_members_id_fk" ||
+            pg.constraint_name === "sow_director_ga_members_id_fk" ||
+            pg.constraint_name === "sow_exec_manager_members_id_fk"
         ))
             return {
                 ok: false as const,

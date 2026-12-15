@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { projectSow, sowMilestones } from "../../schema";
-import { eq } from "drizzle-orm";
+import { sow, sowMilestones } from "../../schema";
+import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 
 type ReorderMilestonesInput = Pick<typeof sowMilestones.$inferSelect, "projectId">
@@ -9,16 +9,16 @@ type ReorderMilestonesInput = Pick<typeof sowMilestones.$inferSelect, "projectId
 export async function reorderMilestones(input: ReorderMilestonesInput): Promise<WriteRes> {
     return db.transaction(async (tx) => {
         // lock the SOW so milestones can't be added or removed while we reorder
-        const [sow] = await tx.select({ status: projectSow.status })
-            .from(projectSow)
-            .where(eq(projectSow.projectId, input.projectId))
+        const [existing] = await tx.select({ status: sow.status })
+            .from(sow)
+            .where(eq(sow.projectId, input.projectId))
             .for("update");
-        if (!sow)
+        if (!existing)
             return {
                 ok: false as const,
                 res: "sow_not_found" as const
             };
-        if (sow.status !== "draft")
+        if (existing.status !== "draft")
             return {
                 ok: false as const,
                 res: "sow_not_draft" as const
@@ -43,7 +43,7 @@ export async function reorderMilestones(input: ReorderMilestonesInput): Promise<
         for (const [position, id] of input.ids.entries())
             await tx.update(sowMilestones)
                 .set({ position })
-                .where(eq(sowMilestones.id, id));
+                .where(and(eq(sowMilestones.projectId, input.projectId), eq(sowMilestones.id, id)));
 
         const reordered = await tx.select()
             .from(sowMilestones)

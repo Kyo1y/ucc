@@ -72,6 +72,7 @@ const policies = {
     "project:add-analyst": isProjectManager,
     "project:remove-analyst": isProjectManager,
     "project:sow": isProjectManager,
+    "project:deliverable-status": isProjectManager,
     "project:assign-task": isProjectManager,
     "project:create-task": isProjectManager,
     "project:update-task": isManagerOrTaskAssignee,
