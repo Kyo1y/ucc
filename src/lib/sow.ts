@@ -1,7 +1,16 @@
 import { db } from "@/db";
 import { cacheTag } from "next/cache";
-import { milestoneDeliverables, sowMilestones } from "@/db/schema";
+import { milestoneDeliverables, sow, sowMilestones } from "@/db/schema";
 import { eq } from "drizzle-orm";
+
+export async function getProjectSow(projectId: string) {
+    "use cache";
+    cacheTag(`project:${projectId}:sow`);
+
+    const [projectSow] = await db.select().from(sow).where(eq(sow.projectId, projectId));
+    // undefined if the project has no SOW
+    return projectSow;
+}
 
 export async function listProjectDeliverables(projectId: string) {
     "use cache";

@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { members, milestoneDeliverables, sow, sowMilestones } from "../../schema";
+import { members, milestoneDeliverables, projectMembers, sow, sowMilestones } from "../../schema";
 import { and, countDistinct, eq, inArray, sql } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 
@@ -25,6 +25,8 @@ export async function markSowReady(input: MarkSowReadyInput): Promise<WriteRes> 
             return { ok: false as const, res: "missing_director_ga" as const };
         if (!draft.execManager)
             return { ok: false as const, res: "missing_exec_manager" as const };
+        if (draft.clientGoals.length === 0)
+            return { ok: false as const, res: "missing_client_goals" as const };
         if (draft.studentGoals.length === 0)
             return { ok: false as const, res: "missing_student_goals" as const };
         if (draft.clientResponsibilities.length === 0)
@@ -50,6 +52,18 @@ export async function markSowReady(input: MarkSowReadyInput): Promise<WriteRes> 
             return { ok: false as const, res: "director_ga_not_active_eboard" as const };
         if (!activeIds.has(draft.execManager))
             return { ok: false as const, res: "exec_manager_not_active_eboard" as const };
+
+        // a PM signs the SOW; the lock makes a concurrent removal wait until we're done
+        const [manager] = await tx.select({ memberId: projectMembers.memberId })
+            .from(projectMembers)
+            .where(and(
+                eq(projectMembers.projectId, input.projectId),
+                eq(projectMembers.projectRole, "manager"),
+            ))
+            .limit(1)
+            .for("share");
+        if (!manager)
+            return { ok: false as const, res: "missing_project_manager" as const };
 
         // at least one milestone, and every milestone has at least one deliverable
         const [{ milestones, emptyMilestones }] = await tx.select({

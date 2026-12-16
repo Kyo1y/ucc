@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { WriteRes } from "../types/writeRes";
 
 type UpdateProjectInput = Pick<typeof projects.$inferSelect, "id">
-    & Partial<Pick<typeof projects.$inferInsert, "name" | "description" | "status">>;
+    & Partial<Pick<typeof projects.$inferInsert, "name" | "description" | "status" | "driveFolderId">>;
 
 export async function updateProject(input: UpdateProjectInput): Promise<WriteRes> {
     const { id, ...fields } = input;

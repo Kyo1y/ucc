@@ -4,6 +4,7 @@ import { selectMember } from "@/db/tools/members/selectMember";
 import { getMemberProjectIds } from "./projects";
 import { getAssignedTasks } from "./tasks";
 import { getUserFiles } from "./files";
+import { io } from "next/cache";
 
 
 async function getProjectRole(userId: string, projectId: string) {
@@ -87,18 +88,37 @@ const policies = {
     "file:move": isFileProjectManager,
 } satisfies Record<string, (userId: string, ...args: string[]) => Promise<boolean>>;
 
-export const ACTIONS = Object.keys(policies) as Action[];
+// actions only e-board may take: authorize lets e-board through before any policy runs,
+// so these have no policy and everyone else is denied
+export const EBOARD_ONLY = [
+    "project:create",
+    "project:add-manager",
+    "project:remove-manager",
+    // any role change makes or unmakes a manager
+    "project:update-role",
+] as const;
 
-type Action = keyof typeof policies;
+export const ACTIONS = Object.keys(policies) as PolicyAction[];
+
+type PolicyAction = keyof typeof policies;
+type EboardAction = (typeof EBOARD_ONLY)[number];
+type Action = PolicyAction | EboardAction;
 type Policy = (userId: string, ...args: string[]) => Promise<boolean>;
-// a policy's arguments without the first one (userId), which authorize fills in
-type PolicyArgs<A extends Action> = Parameters<(typeof policies)[A]> extends [string, ...infer Rest extends string[]] ? Rest : never;
+// a policy's arguments without the first one (userId), which authorize fills in; e-board-only actions take none
+type PolicyArgs<A extends Action> = [A] extends [PolicyAction]
+    ? Parameters<(typeof policies)[A]> extends [string, ...infer Rest extends string[]] ? Rest : never
+    : [];
+
+function isEboardOnly(action: Action): action is EboardAction {
+    return (EBOARD_ONLY as readonly string[]).includes(action);
+};
 
 
 export async function authorize<A extends Action>(
     action: A,
     ...args: PolicyArgs<A>
 ): Promise<boolean> {
+    await io();
     const session = await auth();
     if (!session) {
         return false;
@@ -113,7 +133,10 @@ export async function authorize<A extends Action>(
     if (user.res.role === "eboard") {
         return true;
     };
-    const policy: Policy = policies[action];
+    if (isEboardOnly(action)) {
+        return false;
+    };
+    const policy: Policy = policies[action as PolicyAction];
     if (!policy) {
         return false;
     };

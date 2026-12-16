@@ -44,7 +44,10 @@ export const projects = pgTable("projects", {
     description: text("description"),
     status: projectStatus("status").notNull().default("open"),
     driveFolderId: text("drive_folder_id"),
-});
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+    index("projects_created_at_idx").on(t.createdAt),
+]);
 
 export const terms = pgTable("terms", {
     id: text("id").primaryKey(),
@@ -228,6 +231,7 @@ export const sow = pgTable("sow", {
     advisor: text("advisor"),
 
     studentGoals: text("student_goals").array().notNull().default(sql`'{}'::text[]`),
+    clientGoals: text("client_goals").array().notNull().default(sql`'{}'::text[]`),
     clientSync: text("client_sync").notNull().default(""), // RFC 5545 // NEED TO CHECK !== "" BEFORE READY
     teamSync: text("team_sync").notNull().default(""), // RFC 5545 // NEED TO CHECK !== "" BEFORE READY
     clientResponsibilities: text("client_responsibilities").array().notNull().default(sql`'{}'::text[]`),
@@ -237,6 +241,12 @@ export const sow = pgTable("sow", {
         foreignColumns: [files.projectId, files.id],
         name: "sow_signed_file_fk"
     }),
+    // one e-board member holds at most one SOW position; a comparison with null passes
+    check("sow_distinct_people", sql`
+        ${t.execManager} <> ${t.directorGa}
+        AND ${t.execManager} <> ${t.execDirector}
+        AND ${t.directorGa} <> ${t.execDirector}
+    `),
 ]);
 
 export const sowMilestones = pgTable("sow_milestones", {

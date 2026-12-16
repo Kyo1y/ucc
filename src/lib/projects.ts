@@ -1,18 +1,11 @@
 import { db } from "@/db";
 import { cacheTag } from "next/cache";
-import { projects, projectMembers } from "@/db/schema";
-import { eq, or } from "drizzle-orm";
+import { projects, projectMembers, clients, members } from "@/db/schema";
+import { asc, desc, eq } from "drizzle-orm";
 
 export async function listActiveProjects() {
-    "use cache";
-    cacheTag("projects");
-
-    return await db.select().from(projects).where(
-        or(
-            eq(projects.status, "open"), 
-            eq(projects.status, "ongoing")
-        )
-    );
+    const activeProjects = (await listAllProjects()).filter((p) => p.status === "open" || p.status === "ongoing");
+    return activeProjects;
 };
 
 export async function getMemberProjectIds(memberId: string) {
@@ -28,3 +21,29 @@ export async function getMemberProjectIds(memberId: string) {
         eq(projectMembers.memberId, memberId)
     );
 };
+
+// the project's team with each person's contact info
+export async function listProjectMembers(projectId: string) {
+    "use cache";
+    cacheTag(`project:${projectId}:members`);
+
+    return await db.select({
+        memberId: projectMembers.memberId,
+        projectRole: projectMembers.projectRole,
+        name: members.name,
+        email: members.email,
+        phone: members.phone,
+    })
+    .from(projectMembers)
+    .innerJoin(members, eq(projectMembers.memberId, members.id))
+    .where(eq(projectMembers.projectId, projectId))
+    .orderBy(asc(members.name));
+};
+
+export async function listAllProjects() {
+    "use cache"
+    cacheTag("projects");
+
+    return await db.select().from(projects)
+    .orderBy(desc(projects.createdAt));
+}
