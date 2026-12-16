@@ -23,21 +23,27 @@ import { updateDeliverableAction } from "../actions/updateDeliverable";
 import { removeDeliverableAction } from "../actions/removeDeliverable";
 import { reorderDeliverablesAction } from "../actions/reorderDeliverables";
 import { markSowReadyAction } from "../actions/markSowReady";
+import { startSignedSowUploadAction } from "../actions/startSignedSowUpload";
+import { finishSignedSowUploadAction } from "../actions/finishSignedSowUpload";
+import { startProjectAction } from "../actions/startProject";
 import { updateProjectRoleAction } from "../actions/updateProjectRole";
 import type { listActiveClients } from "@/lib/clients";
 import type { listMembers } from "@/lib/members";
 import type { listProjectMembers } from "@/lib/projects";
+import type { listProjectFiles } from "@/lib/files";
 import type { getProjectSow, listProjectDeliverables, listProjectMilestones } from "@/lib/sow";
 
 type Props = {
     readOnly: boolean;
     isEboard: boolean;
+    canSign: boolean;
     sow: NonNullable<Awaited<ReturnType<typeof getProjectSow>>>;
     milestones: Awaited<ReturnType<typeof listProjectMilestones>>;
     deliverables: Awaited<ReturnType<typeof listProjectDeliverables>>;
     client: Awaited<ReturnType<typeof listActiveClients>>[number] | undefined;
     team: Awaited<ReturnType<typeof listProjectMembers>>;
     members: Awaited<ReturnType<typeof listMembers>>;
+    signedFile: Awaited<ReturnType<typeof listProjectFiles>>[number] | undefined;
 };
 
 export function SowEditor(props: Props) {
@@ -100,7 +106,11 @@ export function SowEditor(props: Props) {
                     onSave={(items) => updateSowAction({ projectId: props.sow.projectId, clientResponsibilities: items })}
                 />
             </section>
-            {!props.readOnly && <MarkReady projectId={props.sow.projectId} />}
+            {props.sow.status === "ready" ? (
+                <SignedSow projectId={props.sow.projectId} signedFile={props.signedFile} canSign={props.canSign} />
+            ) : (
+                !props.readOnly && <MarkReady projectId={props.sow.projectId} />
+            )}
         </div>
     );
 }
@@ -1283,6 +1293,94 @@ function MarkReady({ projectId }: { projectId: string }) {
                 Mark SOW ready
             </Button>
             <p className="text-muted-foreground">After this, the SOW can no longer be edited.</p>
+            {error && <p className="text-destructive">{error}</p>}
+        </section>
+    );
+}
+
+type SignedSowProps = {
+    projectId: string;
+    signedFile: Props["signedFile"];
+    canSign: boolean;
+};
+
+// once the SOW is ready: upload the signed PDF, then show it
+function SignedSow({ projectId, signedFile, canSign }: SignedSowProps) {
+    const [pending, startTransition] = useTransition();
+    const [error, setError] = useState<string | null>(null);
+    const [file, setFile] = useState<File | null>(null);
+
+    function upload(file: File) {
+        setError(null);
+        startTransition(async () => {
+            // 1. the server checks the SOW and the file, and returns a Google upload URL
+            const start = await startSignedSowUploadAction({
+                projectId,
+                fileName: file.name,
+                mimeType: file.type,
+                sizeBytes: file.size,
+            });
+            if (!start.ok) return setError(errorText(start.res));
+
+            // 2. the bytes go straight to Google; this always throws, because Google's reply
+            // has no CORS header, so the server asks Google how it went in step 3
+            await fetch(start.res, { method: "PUT", body: file }).catch(() => {});
+
+            // 3. the server confirms the upload, saves the file and attaches it to the SOW
+            const finish = await finishSignedSowUploadAction({ projectId, uploadUrl: start.res, sizeBytes: file.size });
+            if (!finish.ok) return setError(errorText(finish.res));
+            setFile(null);
+        });
+    }
+
+    function start() {
+        setError(null);
+        startTransition(async () => {
+            const r = await startProjectAction({ projectId });
+            // on success the page switches to the ongoing view, so only a failure needs handling
+            if (!r.ok) setError(errorText(r.res));
+        });
+    }
+
+    if (signedFile) {
+        return (
+            <section aria-label="Signed SOW" className="space-y-2 text-sm">
+                <h3 className="font-medium">Signed SOW</h3>
+                <a href={signedFile.url} target="_blank" rel="noreferrer" className="underline">
+                    {signedFile.name}
+                </a>
+                {canSign && (
+                    <div>
+                        <Button disabled={pending} onClick={start}>
+                            Start project
+                        </Button>
+                    </div>
+                )}
+                {error && <p className="text-destructive">{error}</p>}
+            </section>
+        );
+    }
+
+    return (
+        <section aria-label="Signed SOW" className="space-y-2 text-sm">
+            <h3 className="font-medium">Signed SOW</h3>
+            <p className="text-muted-foreground">
+                This SOW is ready and can no longer be edited. Upload the copy signed by the PM and the client.
+            </p>
+            {canSign && (
+                <div className="flex items-center gap-2">
+                    <Input
+                        type="file"
+                        accept="application/pdf"
+                        aria-label="Signed SOW PDF"
+                        disabled={pending}
+                        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    />
+                    <Button size="sm" disabled={pending || !file} onClick={() => file && upload(file)}>
+                        {pending ? "Uploading…" : "Upload"}
+                    </Button>
+                </div>
+            )}
             {error && <p className="text-destructive">{error}</p>}
         </section>
     );
