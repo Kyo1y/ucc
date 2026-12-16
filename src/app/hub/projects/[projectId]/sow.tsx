@@ -1,0 +1,40 @@
+import { notFound } from "next/navigation";
+import { authorize } from "@/lib/auth";
+import { listActiveClients } from "@/lib/clients";
+import { listMembers } from "@/lib/members";
+import { listProjectMembers } from "@/lib/projects";
+import { getProjectSow, listProjectDeliverables, listProjectMilestones } from "@/lib/sow";
+import { SowEditor } from "./sow-editor";
+
+type Props = { projectId: string; clientId: string };
+
+// loads everything the SOW shows; the editor is read-only for anyone who can't edit
+export async function Sow({ projectId, clientId }: Props) {
+    const [canEdit, isEboard, sow, milestones, deliverables, clients, team, members] = await Promise.all([
+        authorize("project:sow", projectId),
+        authorize("project:create"),
+        getProjectSow(projectId),
+        listProjectMilestones(projectId),
+        listProjectDeliverables(projectId),
+        listActiveClients(),
+        listProjectMembers(projectId),
+        listMembers(),
+    ]);
+    // every project gets a SOW when it's created
+    if (!sow) notFound();
+
+    return (
+        <SowEditor
+            // once ready, the SOW is frozen for everyone
+            readOnly={!canEdit || sow.status !== "draft"}
+            isEboard={isEboard}
+            sow={sow}
+            milestones={milestones}
+            deliverables={deliverables}
+            // undefined if the client was archived
+            client={clients.find((c) => c.id === clientId)}
+            team={team}
+            members={members}
+        />
+    );
+}
