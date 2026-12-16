@@ -43,6 +43,20 @@
       "when": 1797283129550,
       "tag": "0005_exotic_quasar",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797366160204,
+      "tag": "0006_flat_gladiator",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797392373043,
+      "tag": "0007_thin_bishop",
+      "breakpoints": true
     }
   ]
 }

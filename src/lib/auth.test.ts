@@ -11,7 +11,7 @@ vi.mock("@/lib/files", () => ({ getUserFiles: vi.fn() }));
 import { auth } from "@/auth";
 import { selectMember } from "@/db/tools/members/selectMember";
 import { getMemberProjectIds } from "@/lib/projects";
-import { ACTIONS, authorize } from "./auth";
+import { ACTIONS, EBOARD_ONLY, authorize } from "./auth";
 import { getAssignedTasks } from "@/lib/tasks";
 import { selectFile } from "@/db/tools/files/selectFile";
 import { getUserFiles } from "./files";
@@ -247,6 +247,18 @@ describe("file:move (project manager only)", () => {
     });
 });
 
+
+describe.each(EBOARD_ONLY)("%s (e-board only)", (action) => {
+    test("allows e-board", async () => {
+        memberIs({ role: "eboard" });
+        expect(await authorize(action)).toBe(true);
+    });
+
+    test("denies a member, even one who manages a project", async () => {
+        inProjects(["p1", "manager"]);
+        expect(await authorize(action)).toBe(false);
+    });
+});
 
 describe("coverage", () => {
     const TESTED = [

@@ -8,7 +8,7 @@ type UpdateSowInput = Pick<typeof sow.$inferSelect, "projectId">
     & Partial<Pick<
         typeof sow.$inferInsert,
         "execDirector" | "directorGa" | "execManager" | "advisor"
-        | "studentGoals" | "clientResponsibilities"
+        | "clientGoals" | "studentGoals" | "clientResponsibilities"
         | "clientSync" | "teamSync"
     >>;
 
@@ -57,6 +57,13 @@ export async function updateSow(input: UpdateSowInput): Promise<WriteRes> {
             return {
                 ok: false as const,
                 res: "member_not_found" as const
+            };
+
+        // if the chosen e-board member already holds another SOW position
+        if (pg?.code === "23514" && pg.constraint_name === "sow_distinct_people")
+            return {
+                ok: false as const,
+                res: "same_person_twice" as const
             };
 
         // unexpected
