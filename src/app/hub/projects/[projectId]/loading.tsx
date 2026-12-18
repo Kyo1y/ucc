@@ -1,3 +1,5 @@
+import { SowSkeleton } from "./skeleton";
+
 export default function Loading() {
-    return <p>Loading project...</p>;
+    return <SowSkeleton />;
 }

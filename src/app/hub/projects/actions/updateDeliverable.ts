@@ -9,13 +9,14 @@ import type { milestoneDeliverables } from "@/db/schema";
 // "2026-01-15", as a date input gives it; stored as midnight UTC that day
 const zDate = (message: string) => z.iso.date(message).transform((s) => new Date(s));
 
-// every field except the ids is optional: send only what changed
+// every field except the ids is optional: send only what changed. The
+// description can be blank while drafting; markSowReady requires it
 const zUpdateDeliverable = z.object({
     projectId: z.uuid(),
     milestoneId: z.uuid(),
     id: z.uuid(),
     title: z.string().trim().min(1, "Title is required").optional(),
-    description: z.string().trim().min(1, "Description is required").optional(),
+    description: z.string().trim().optional(),
     startDate: zDate("Start date is required").optional(),
     endDate: zDate("End date is required").optional(),
 });

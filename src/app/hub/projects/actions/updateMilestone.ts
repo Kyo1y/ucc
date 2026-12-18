@@ -6,12 +6,13 @@ import { authorize } from "@/lib/auth";
 import { updateMilestone } from "@/db/tools/sow/updateMilestone";
 import type { sowMilestones } from "@/db/schema";
 
-// title and description are optional: send only what changed
+// title and description are optional: send only what changed. The
+// description can be blank while drafting; markSowReady requires it
 const zUpdateMilestone = z.object({
     projectId: z.uuid(),
     id: z.uuid(),
     title: z.string().trim().min(1, "Title is required").optional(),
-    description: z.string().trim().min(1, "Description is required").optional(),
+    description: z.string().trim().optional(),
 });
 
 type UpdateMilestoneInput = z.input<typeof zUpdateMilestone>;

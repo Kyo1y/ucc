@@ -1,9 +1,13 @@
 import { db } from "@/db";
-import { files, milestoneDeliverables, sow, tasks } from "../../schema";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { milestoneDeliverables, sow } from "../../schema";
+import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
+import { deliverableImpact } from "./deliverableImpact";
+import { impactToken, needsConfirm } from "./milestoneImpact";
 
-type RemoveDeliverableInput = Pick<typeof milestoneDeliverables.$inferSelect, "projectId" | "milestoneId" | "id">;
+// token: from the preview (previewRemoveDeliverableAction); required once tasks or
+// files are under the deliverable, and it must still match what would be deleted
+type RemoveDeliverableInput = Pick<typeof milestoneDeliverables.$inferSelect, "projectId" | "milestoneId" | "id"> & { token?: string };
 
 // res.driveFileIds lists the Drive files whose rows the delete removed; the caller trashes them after commit
 export async function removeDeliverable(input: RemoveDeliverableInput): Promise<WriteRes> {
@@ -24,55 +28,49 @@ export async function removeDeliverable(input: RemoveDeliverableInput): Promise<
                 res: "sow_not_draft" as const
             };
 
-        const deliverableKey = and(
-            eq(milestoneDeliverables.projectId, input.projectId),
-            eq(milestoneDeliverables.milestoneId, input.milestoneId),
-            eq(milestoneDeliverables.id, input.id),
-        );
-
-        // lock the deliverable and its tasks: a file or task insert that points at them
-        // waits until we commit, so no row is added after we collect the Drive ids
-        const [deliverableRow] = await tx.select({ id: milestoneDeliverables.id })
-            .from(milestoneDeliverables)
-            .where(deliverableKey)
-            .for("update");
-        if (!deliverableRow)
+        // everything the delete will take, with the deliverable and its tasks locked:
+        // a task or file insert that points at them waits until we commit, so
+        // nothing is added between this check and the delete
+        const impact = await deliverableImpact(tx, {
+            projectId: input.projectId,
+            milestoneId: input.milestoneId,
+            deliverableId: input.id,
+        }, true);
+        if (!impact.ok)
             return {
                 ok: false as const,
-                res: "deliverable_not_found" as const
+                res: impact.res
             };
-        const deliverableTasks = await tx.select({ taskNo: tasks.taskNo })
-            .from(tasks)
-            .where(and(
-                eq(tasks.projectId, input.projectId),
-                eq(tasks.milestoneId, input.milestoneId),
-                eq(tasks.deliverableId, input.id),
-            ))
-            .for("update");
 
-        // files of the deliverable, plus files of its tasks; pasted links have no Drive file
-        const doomed = await tx.select({ driveFileId: files.driveFileId })
-            .from(files)
-            .where(and(
-                eq(files.projectId, input.projectId),
-                isNotNull(files.driveFileId),
-                or(
-                    and(eq(files.milestoneId, input.milestoneId), eq(files.deliverableId, input.id)),
-                    deliverableTasks.length > 0
-                        ? inArray(files.taskNo, deliverableTasks.map((t) => t.taskNo))
-                        : undefined,
-                ),
-            ));
+        // work under it (tasks, files): only with a preview of exactly these rows
+        if (needsConfirm(impact.res)) {
+            if (!input.token)
+                return {
+                    ok: false as const,
+                    res: "confirm_required" as const
+                };
+            // something was added or removed since the preview
+            if (input.token !== impactToken(impact.res))
+                return {
+                    ok: false as const,
+                    res: "impact_changed" as const
+                };
+        }
 
         // cascades to the deliverable's tasks and files
         const [deliverable] = await tx.delete(milestoneDeliverables)
-            .where(deliverableKey)
+            .where(and(
+                eq(milestoneDeliverables.projectId, input.projectId),
+                eq(milestoneDeliverables.milestoneId, input.milestoneId),
+                eq(milestoneDeliverables.id, input.id),
+            ))
             .returning();
         return {
             ok: true as const,
             res: {
                 deliverable,
-                driveFileIds: doomed.map((f) => f.driveFileId as string),
+                // pasted links have no Drive file
+                driveFileIds: impact.res.files.flatMap((f) => f.driveFileId ? [f.driveFileId] : []),
             }
         };
     });

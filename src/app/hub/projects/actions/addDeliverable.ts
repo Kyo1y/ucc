@@ -13,7 +13,8 @@ const zAddDeliverable = z.object({
     projectId: z.uuid(),
     milestoneId: z.uuid(),
     title: z.string().trim().min(1, "Title is required"),
-    description: z.string().trim().min(1, "Description is required"),
+    // can be left for later while drafting; markSowReady requires it
+    description: z.string().trim().default(""),
     startDate: zDate("Start date is required"),
     endDate: zDate("End date is required"),
 });

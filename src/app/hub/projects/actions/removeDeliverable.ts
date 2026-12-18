@@ -11,6 +11,8 @@ const zRemoveDeliverable = z.object({
     projectId: z.uuid(),
     milestoneId: z.uuid(),
     id: z.uuid(),
+    // from previewRemoveDeliverableAction; needed once tasks or files are under the deliverable
+    token: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 });
 
 type RemoveDeliverableInput = z.input<typeof zRemoveDeliverable>;
@@ -20,7 +22,16 @@ export type RemoveDeliverableResult =
     | { ok: true; res: typeof milestoneDeliverables.$inferSelect }
     | {
         ok: false;
-        res: "unauthorized" | "sow_not_found" | "sow_not_draft" | "deliverable_not_found" | FieldErrors;
+        res:
+            | "unauthorized"
+            | "sow_not_found"
+            | "sow_not_draft"
+            | "deliverable_not_found"
+            // tasks or files are under it: preview first, then send the token
+            | "confirm_required"
+            // the token is from a preview that no longer matches
+            | "impact_changed"
+            | FieldErrors;
       };
 
 export async function removeDeliverableAction(input: RemoveDeliverableInput): Promise<RemoveDeliverableResult> {

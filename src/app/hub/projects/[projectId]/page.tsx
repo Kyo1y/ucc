@@ -1,6 +1,8 @@
 import { listActiveProjects } from "@/lib/projects"
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageContainer } from "@/components/hub/ui";
+import { SowSkeleton } from "./skeleton";
 import { Sow } from "./sow";
 
 export default async function ProjectPage({
@@ -14,14 +16,15 @@ export default async function ProjectPage({
 
     if (project.status === "ongoing") {
         return (
-            <h1>ongoing view</h1>
+            <PageContainer>
+                <h1>ongoing view</h1>
+            </PageContainer>
         );
     };
+    // the SOW runs edge to edge; its header (back link, name) is part of the editor
     return (
-        <section>
-            <Suspense fallback={<div>Loading SOW...</div>}>
-                <Sow projectId={projectId} clientId={project.clientId} />
-            </Suspense>
-        </section>
+        <Suspense fallback={<SowSkeleton />}>
+            <Sow projectId={projectId} projectName={project.name} clientId={project.clientId} />
+        </Suspense>
     )
 }
