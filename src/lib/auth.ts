@@ -18,6 +18,12 @@ async function isInTask(userId: string, projectId: string, taskNo: string) {
 };
 
 
+// on the project in any role
+async function isProjectMember(userId: string, projectId: string) {
+    const role = await getProjectRole(userId, projectId);
+    return role !== null;
+};
+
 async function isProjectManager(userId: string, projectId: string) {
     const role = await getProjectRole(userId, projectId);
     return role === "manager";
@@ -65,10 +71,8 @@ async function isFileProjectManager(userId: string, fileId: string) {
 };
 
 const policies = {
-    "project:wide-upload": async (userId: string, projectId: string) => {
-        const role = await getProjectRole(userId, projectId);
-        return role !== null;
-    },
+    "project:view": isProjectMember,
+    "project:wide-upload": isProjectMember,
     "project:task-upload": isManagerOrTaskAssignee,
     "project:add-analyst": isProjectManager,
     "project:remove-analyst": isProjectManager,

@@ -131,15 +131,16 @@ describe.each(MANAGER_ONLY)("%s (manager only)", (action) => {
     });
 });
 
-describe("project:wide-upload (any project member)", () => {
+const ANY_MEMBER = ["project:view", "project:wide-upload"] as const;
+describe.each(ANY_MEMBER)("%s (any project member)", (action) => {
     test.each<ProjectRole>(["manager", "analyst"])("allows a %s", async (role) => {
         inProjects(["p1", role]);
-        expect(await authorize("project:wide-upload", "p1")).toBe(true);
+        expect(await authorize(action, "p1")).toBe(true);
     });
 
     test("denies a member outside the project", async () => {
         inProjects(["p2", "manager"]);
-        expect(await authorize("project:wide-upload", "p1")).toBe(false);
+        expect(await authorize(action, "p1")).toBe(false);
     });
 });
 
@@ -265,7 +266,7 @@ describe("coverage", () => {
         ...MANAGER_ONLY,
         ...TASK_ACTIONS,
         ...FILE_EDIT_ACTIONS,
-        "project:wide-upload",
+        ...ANY_MEMBER,
         "member:update",
         "file:move",
     ];

@@ -81,6 +81,20 @@ export async function markSowReady(input: MarkSowReadyInput): Promise<WriteRes> 
         if (emptyMilestones > 0)
             return { ok: false as const, res: "milestone_without_deliverables" as const };
 
+        // descriptions can be left blank while drafting, but not in a ready SOW
+        const [blankMilestone] = await tx.select({ id: sowMilestones.id })
+            .from(sowMilestones)
+            .where(and(eq(sowMilestones.projectId, input.projectId), sql`trim(${sowMilestones.description}) = ''`))
+            .limit(1);
+        if (blankMilestone)
+            return { ok: false as const, res: "milestone_missing_description" as const };
+        const [blankDeliverable] = await tx.select({ id: milestoneDeliverables.id })
+            .from(milestoneDeliverables)
+            .where(and(eq(milestoneDeliverables.projectId, input.projectId), sql`trim(${milestoneDeliverables.description}) = ''`))
+            .limit(1);
+        if (blankDeliverable)
+            return { ok: false as const, res: "deliverable_missing_description" as const };
+
         const [ready] = await tx.update(sow)
             .set({ status: "ready" })
             .where(eq(sow.projectId, input.projectId))

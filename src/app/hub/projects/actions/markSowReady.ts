@@ -36,6 +36,8 @@ export type MarkSowReadyResult =
             | "missing_project_manager"
             | "missing_milestones"
             | "milestone_without_deliverables"
+            | "milestone_missing_description"
+            | "deliverable_missing_description"
             | FieldErrors;
       };
 

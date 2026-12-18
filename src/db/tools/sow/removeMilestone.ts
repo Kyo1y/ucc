@@ -1,9 +1,12 @@
 import { db } from "@/db";
-import { files, sow, sowMilestones, tasks } from "../../schema";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { sow, sowMilestones } from "../../schema";
+import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
+import { impactToken, milestoneImpact, needsConfirm } from "./milestoneImpact";
 
-type RemoveMilestoneInput = Pick<typeof sowMilestones.$inferSelect, "projectId" | "id">;
+// token: from the preview (previewRemoveMilestoneAction); required once tasks or
+// files are under the milestone, and it must still match what would be deleted
+type RemoveMilestoneInput = Pick<typeof sowMilestones.$inferSelect, "projectId" | "id"> & { token?: string };
 
 // res.driveFileIds lists the Drive files whose rows the delete removed; the caller trashes them after commit
 export async function removeMilestone(input: RemoveMilestoneInput): Promise<WriteRes> {
@@ -24,36 +27,30 @@ export async function removeMilestone(input: RemoveMilestoneInput): Promise<Writ
                 res: "sow_not_draft" as const
             };
 
-        // lock the milestone and its tasks: a file or task insert that points at them
-        // waits until we commit, so no row is added after we collect the Drive ids
-        const [milestoneRow] = await tx.select({ id: sowMilestones.id })
-            .from(sowMilestones)
-            .where(and(eq(sowMilestones.projectId, input.projectId), eq(sowMilestones.id, input.id)))
-            .for("update");
-        if (!milestoneRow)
+        // everything the delete will take, with the milestone and its tasks locked:
+        // a task or file insert that points at them waits until we commit, so
+        // nothing is added between this check and the delete
+        const impact = await milestoneImpact(tx, { projectId: input.projectId, milestoneId: input.id }, true);
+        if (!impact.ok)
             return {
                 ok: false as const,
-                res: "milestone_not_found" as const
+                res: impact.res
             };
-        const milestoneTasks = await tx.select({ taskNo: tasks.taskNo })
-            .from(tasks)
-            .where(and(eq(tasks.projectId, input.projectId), eq(tasks.milestoneId, input.id)))
-            .for("update");
 
-        // files of the milestone and its deliverables (both carry milestone_id), plus files of its tasks;
-        // pasted links have no Drive file
-        const doomed = await tx.select({ driveFileId: files.driveFileId })
-            .from(files)
-            .where(and(
-                eq(files.projectId, input.projectId),
-                isNotNull(files.driveFileId),
-                or(
-                    eq(files.milestoneId, input.id),
-                    milestoneTasks.length > 0
-                        ? inArray(files.taskNo, milestoneTasks.map((t) => t.taskNo))
-                        : undefined,
-                ),
-            ));
+        // work under it (tasks, files): only with a preview of exactly these rows
+        if (needsConfirm(impact.res)) {
+            if (!input.token)
+                return {
+                    ok: false as const,
+                    res: "confirm_required" as const
+                };
+            // something was added or removed since the preview
+            if (input.token !== impactToken(impact.res))
+                return {
+                    ok: false as const,
+                    res: "impact_changed" as const
+                };
+        }
 
         // cascades to the milestone's deliverables, tasks and files
         const [milestone] = await tx.delete(sowMilestones)
@@ -63,7 +60,8 @@ export async function removeMilestone(input: RemoveMilestoneInput): Promise<Writ
             ok: true as const,
             res: {
                 milestone,
-                driveFileIds: doomed.map((f) => f.driveFileId as string),
+                // pasted links have no Drive file
+                driveFileIds: impact.res.files.flatMap((f) => f.driveFileId ? [f.driveFileId] : []),
             }
         };
     });

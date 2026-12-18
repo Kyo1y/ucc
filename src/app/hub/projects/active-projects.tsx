@@ -1,39 +1,63 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChevronRightIcon } from "lucide-react";
+import { Avatar, Pill } from "@/components/brand";
+import { Empty } from "@/components/hub/ui";
 import type { listActiveClients } from "@/lib/clients";
 import type { listActiveProjects } from "@/lib/projects";
 
-type Props = {
-    projects: Awaited<ReturnType<typeof listActiveProjects>>;
-    clients: Awaited<ReturnType<typeof listActiveClients>>;
-};
+type Projects = Awaited<ReturnType<typeof listActiveProjects>>;
+type Clients = Awaited<ReturnType<typeof listActiveClients>>;
+type Props = { projects: Projects; clients: Clients };
+
+const createdFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export function ActiveProjects({ projects, clients }: Props) {
+    if (projects.length === 0) return <Empty>No active projects yet.</Empty>;
+
+    // running projects first, then the ones still in the SOW stage
+    const groups = [
+        { title: "Ongoing", items: projects.filter((p) => p.status === "ongoing") },
+        { title: "Open", items: projects.filter((p) => p.status === "open") },
+    ].filter((g) => g.items.length > 0);
+
     return (
-        <section aria-label="Active projects" className="mt-6">
-            {projects.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No active projects yet.</p>
-            ) : (
-                <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {projects.map((project) => (
-                        <li key={project.id}>
-                            <Link href={`/hub/projects/${project.id}`} className="block h-full">
-                                <Card className="h-full transition-colors hover:bg-muted/50">
-                                    <CardHeader className="grid-cols-[1fr_auto]">
-                                        <CardTitle>{project.name}</CardTitle>
-                                        <Badge variant="secondary">{project.status === "open" ? "Open" : "Ongoing"}</Badge>
-                                    </CardHeader>
-                                    <CardContent className="space-y-2">
-                                        <p className="text-sm text-muted-foreground">{clients.find((c) => c.id === project.clientId)?.name}</p>
-                                        {project.description && <p className="text-sm">{project.description}</p>}
-                                    </CardContent>
-                                </Card>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </section>
+        <>
+            {groups.map((g) => (
+                <section key={g.title} aria-label={`${g.title} projects`} className="reveal mb-10">
+                    <h2 className="mb-3 text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</h2>
+                    <ul className="surface divide-y divide-black/[0.05] overflow-hidden">
+                        {g.items.map((p) => (
+                            <ProjectRow key={p.id} project={p} clientName={clients.find((c) => c.id === p.clientId)?.name} />
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </>
+    );
+}
+
+// clientName is undefined if the client was archived
+function ProjectRow({ project: p, clientName }: { project: Projects[number]; clientName?: string }) {
+    return (
+        <li>
+            <Link href={`/hub/projects/${p.id}`} className="flex w-full items-center gap-4 px-5 py-4 transition hover:bg-secondary/50">
+                <Avatar name={clientName ?? p.name} size={38} />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium">{p.name}</p>
+                    <p className="truncate text-[13px] text-muted-foreground">
+                        {clientName ?? "Archived client"}
+                        {p.description && ` · ${p.description}`}
+                    </p>
+                </div>
+                <p className="hidden shrink-0 text-right text-[13px] whitespace-nowrap text-muted-foreground sm:block">Created {createdFormat.format(p.createdAt)}</p>
+                <div className="hidden w-24 justify-end md:flex">
+                    <Pill tone={p.status === "ongoing" ? "success" : "accent"}>
+                        <span className="size-1.5 rounded-full bg-current" />
+                        {p.status === "ongoing" ? "Ongoing" : "Open"}
+                    </Pill>
+                </div>
+                <ChevronRightIcon className="size-4 text-muted-foreground/60" />
+            </Link>
+        </li>
     );
 }
