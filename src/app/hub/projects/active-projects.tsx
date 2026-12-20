@@ -3,22 +3,34 @@ import { ChevronRightIcon } from "lucide-react";
 import { Avatar, Pill } from "@/components/brand";
 import { Empty } from "@/components/hub/ui";
 import type { listActiveClients } from "@/lib/clients";
-import type { listActiveProjects } from "@/lib/projects";
+import type { listActiveProjects, getMemberProjectIds } from "@/lib/projects";
 
 type Projects = Awaited<ReturnType<typeof listActiveProjects>>;
 type Clients = Awaited<ReturnType<typeof listActiveClients>>;
-type Props = { projects: Projects; clients: Clients };
+type Props = {
+    projects: Projects;
+    clients: Clients;
+    memberships: Awaited<ReturnType<typeof getMemberProjectIds>>;
+    isEboard: boolean;
+};
 
 const createdFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function ActiveProjects({ projects, clients }: Props) {
+export function ActiveProjects({ projects, clients, memberships, isEboard }: Props) {
     if (projects.length === 0) return <Empty>No active projects yet.</Empty>;
 
     // running projects first, then the ones still in the SOW stage
-    const groups = [
-        { title: "Ongoing", items: projects.filter((p) => p.status === "ongoing") },
-        { title: "Open", items: projects.filter((p) => p.status === "open") },
-    ].filter((g) => g.items.length > 0);
+    const ongoing = projects.filter((p) => p.status === "ongoing");
+    const open = projects.filter((p) => p.status === "open");
+    const ordered = [...ongoing, ...open];
+    const memberProjectIds = new Set(memberships.map((m) => m.projectId));
+    const groups = (isEboard ? [
+        { title: "Ongoing", items: ongoing },
+        { title: "Open", items: open },
+    ] : [
+        { title: "My projects", items: ordered.filter((p) => memberProjectIds.has(p.id)) },
+        { title: "Other projects · Read only", items: ordered.filter((p) => !memberProjectIds.has(p.id)) },
+    ]).filter((g) => g.items.length > 0);
 
     return (
         <>

@@ -5,7 +5,22 @@ import { getMemberProjectIds } from "./projects";
 import { getAssignedTasks } from "./taskAssignments";
 import { getUserFiles } from "./files";
 import { io } from "next/cache";
+import { cache } from "react";
+import type { members } from "@/db/schema";
 
+type CurrentMember = Pick<typeof members.$inferSelect, "id" | "role">;
+
+// Request-scoped lookup shared by Server Components and authorize.
+export const getCurrentMember = cache(async (): Promise<CurrentMember | null> => {
+    await io();
+    const memberId = (await auth())?.user.memberId;
+    if (!memberId) return null;
+
+    const member = await selectMember({ id: memberId });
+    if (!member.ok || member.res.status !== "active") return null;
+
+    return { id: member.res.id, role: member.res.role };
+});
 
 async function getProjectRole(userId: string, projectId: string) {
     const memberships = await getMemberProjectIds(userId);
@@ -122,19 +137,11 @@ export async function authorize<A extends Action>(
     action: A,
     ...args: PolicyArgs<A>
 ): Promise<boolean> {
-    await io();
-    const session = await auth();
-    if (!session) {
+    const user = await getCurrentMember();
+    if (!user) {
         return false;
     };
-    const user = await selectMember({ id: session.user.memberId });
-    if (!user.ok) {
-        return false;
-    };
-    if (user.res.status !== "active") {
-        return false;
-    };
-    if (user.res.role === "eboard") {
+    if (user.role === "eboard") {
         return true;
     };
     if (isEboardOnly(action)) {
@@ -145,6 +152,6 @@ export async function authorize<A extends Action>(
         return false;
     };
 
-    return policy(user.res.id, ...args);
+    return policy(user.id, ...args);
 };
 
