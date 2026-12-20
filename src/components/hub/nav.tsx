@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { FolderKanbanIcon } from "lucide-react";
+import { FolderKanbanIcon, HouseIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // add pages here as they get built
-const hubNav = [{ href: "/hub/projects", label: "Projects", icon: FolderKanbanIcon }];
+const hubNav = [
+    { href: "/hub", label: "Hub", icon: HouseIcon },
+    { href: "/hub/projects", label: "Projects", icon: FolderKanbanIcon },
+];
 
-type Props = { compact?: boolean; className?: string };
+type Props = { className?: string };
 
 // the current path isn't known while prerendering (e.g. /hub/projects/[projectId]),
 // so the static shell shows the links unhighlighted and the highlight streams in
@@ -26,32 +29,13 @@ function CurrentNavLinks(props: Props) {
     return <NavLinks {...props} path={path} />;
 }
 
-function NavLinks({ compact, className, path }: Props & { path: string }) {
-    if (compact) {
-        // phone top bar: small pills
-        return (
-            <nav className={cn("flex gap-1", className)}>
-                {hubNav.map((i) => (
-                    <Link
-                        key={i.href}
-                        href={i.href}
-                        className={cn(
-                            "rounded-full px-3 py-1 text-[14px] text-muted-foreground transition",
-                            path.startsWith(i.href) && "bg-secondary font-medium text-foreground",
-                        )}
-                    >
-                        {i.label}
-                    </Link>
-                ))}
-            </nav>
-        );
-    }
-
-    // desktop sidebar
+function NavLinks({ className, path }: Props & { path: string }) {
+    // the sidebar (and the drawer below lg; components/hub/drawer.tsx)
     return (
         <nav className={cn("flex flex-col gap-0.5", className)}>
             {hubNav.map((i) => {
-                const active = path.startsWith(i.href);
+                // Hub only on /hub itself; every other page is under it
+                const active = i.href === "/hub" ? path === "/hub" : path.startsWith(i.href);
                 return (
                     <Link
                         key={i.href}
