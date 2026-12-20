@@ -68,6 +68,7 @@ export const tasks = pgTable("tasks", {
     description: text("description"),
     deadline: timestamp("deadline", { withTimezone: true }),
     status: taskStatus("status").notNull().default("ongoing"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
 
     milestoneId: uuid("milestone_id"),
 

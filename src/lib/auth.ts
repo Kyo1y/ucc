@@ -96,6 +96,7 @@ const policies = {
     "project:assign-task": isProjectManager,
     "project:create-task": isProjectManager,
     "project:update-task": isManagerOrTaskAssignee,
+    "project:delete-task": isProjectManager,
     "project:unassign-task": isProjectManager,
     "project:update": isProjectManager,
     "project:bind-term": isProjectManager,

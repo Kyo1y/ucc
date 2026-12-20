@@ -109,6 +109,7 @@ const MANAGER_ONLY = [
     "project:deliverable-status",
     "project:assign-task",
     "project:create-task",
+    "project:delete-task",
     "project:unassign-task",
     "project:update",
     "project:bind-term",
