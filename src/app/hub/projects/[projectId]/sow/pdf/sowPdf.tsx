@@ -25,12 +25,13 @@ const s = StyleSheet.create({
     bulletText: { flex: 1 },
     // 2. structure: centered, in Helvetica like the template
     role: { marginBottom: 12, fontFamily: "Helvetica", fontSize: 10, textAlign: "center" },
-    // 3. timeline table; the table draws the top and left edges, each cell its right and bottom
-    table: { borderTopWidth: 1, borderLeftWidth: 1 },
-    row: { flexDirection: "row" },
-    cell: { padding: 6, borderRightWidth: 1, borderBottomWidth: 1 },
-    milestoneCol: { width: "32%", fontFamily: "Times-Bold" },
-    descriptionCol: { width: "48%" },
+    // 3. timeline table. Each row draws its own full box and slides up 1pt onto
+    // the row above, so lines stay single and a table split across pages is
+    // closed on both pages (no edge drawn by an outer box that spans the break)
+    row: { flexDirection: "row", borderWidth: 1, marginTop: -1 },
+    cell: { padding: 6 },
+    milestoneCol: { width: "32%", fontFamily: "Times-Bold", borderRightWidth: 1 },
+    descriptionCol: { width: "48%", borderRightWidth: 1 },
     dateCol: { width: "20%" },
     headerCell: { fontFamily: "Times-Bold", textAlign: "center" },
     // 4. chain of command, in Helvetica like the template
@@ -49,6 +50,13 @@ const s = StyleSheet.create({
 const blank = (v: string) => v || "____________";
 
 export function SowPdf({ doc }: { doc: SowDocument }) {
+    // one row per milestone, then the two recurring meetings (so never empty)
+    const timeline: RowProps[] = [
+        ...doc.milestones.map((m) => ({ milestone: m.title, description: m.description, date: m.dates })),
+        meetingRow("Scheduled Meeting with Client", doc.clientMeeting),
+        meetingRow("Scheduled Internal Meeting", doc.teamMeeting),
+    ];
+
     return (
         <Document title={`Statement of Work – ${doc.clientName}`} author="The Union Consulting Collaborative">
             <Page size="LETTER" style={s.page}>
@@ -92,16 +100,16 @@ export function SowPdf({ doc }: { doc: SowDocument }) {
                     duties="Deliverable Execution, quality checking on those deliverables, and communicating with PM when things are not totally on track."
                 />
 
-                {/* one row per milestone, then the two recurring meetings */}
-                <Heading>3. Timeline & Milestones</Heading>
-                <View style={s.table}>
+                {/* heading, header row and first row stay together, so the header is never
+                    left alone at the bottom of a page; the other rows flow on, one row never split */}
+                <View wrap={false}>
+                    <Text style={s.heading}>3. Timeline & Milestones</Text>
                     <Row header milestone="Milestone" description="Description" date="Target Date" />
-                    {doc.milestones.map((m, i) => (
-                        <Row key={i} milestone={m.title} description={m.description} date={m.dates} />
-                    ))}
-                    <MeetingRow title="Scheduled Meeting with Client" meeting={doc.clientMeeting} />
-                    <MeetingRow title="Scheduled Internal Meeting" meeting={doc.teamMeeting} />
+                    <Row {...timeline[0]} />
                 </View>
+                {timeline.slice(1).map((r, i) => (
+                    <Row key={i} {...r} />
+                ))}
 
                 <Heading>4. Chain of Command</Heading>
                 <View style={s.chain}>
@@ -208,8 +216,8 @@ function Row({ milestone, description, date, header }: RowProps) {
     );
 }
 
-function MeetingRow({ title, meeting }: { title: string; meeting: Meeting }) {
-    return <Row milestone={title} description={meeting.description} date={meeting.when} />;
+function meetingRow(title: string, meeting: Meeting): RowProps {
+    return { milestone: title, description: meeting.description, date: meeting.when };
 }
 
 // an e-board member in the chain: title, then Name and Email
