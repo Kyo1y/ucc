@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { sow, sowMilestones } from "../../schema";
+import { sow, sowMilestones } from "../../../schema";
 import { and, eq } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
+import type { WriteRes } from "../../types/writeRes";
 
 type ReorderMilestonesInput = Pick<typeof sowMilestones.$inferSelect, "projectId">
     & { ids: string[] };  // every milestone id of the SOW, in the new order

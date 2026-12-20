@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { WEEKDAYS, fromIcal, type Schedule, type Weekday } from "@/lib/meetingSchedule";
-import { updateSowAction } from "../../actions/updateSow";
+import { updateSowAction } from "../../actions/sow/updateSow";
 import { useSow } from "./context";
 import { TARGET } from "./checks";
 import { DAY_LETTER, DAY_SHORT, TIMES, dayList, firstMeeting, fmtTime, fmtWeekday, localDate, localDay, nextMeeting } from "./dates";

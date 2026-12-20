@@ -1,6 +1,6 @@
 import { and, eq, inArray, or } from "drizzle-orm";
-import { files, milestoneDeliverables, tasks } from "../../schema";
-import type { Executor } from "../types/executor";
+import { files, milestoneDeliverables, tasks } from "../../../schema";
+import type { Executor } from "../../types/executor";
 
 // Everything removing a deliverable deletes: the database cascades from the
 // deliverable to its tasks and files (deliverable files carry deliverable_id,

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { files, milestoneDeliverables, sowMilestones, tasks } from "../../schema";
-import type { Executor } from "../types/executor";
+import { files, milestoneDeliverables, sowMilestones, tasks } from "../../../schema";
+import type { Executor } from "../../types/executor";
 
 // Everything removing a milestone deletes: the database cascades from the
 // milestone to its deliverables, tasks (deliverable tasks carry milestone_id

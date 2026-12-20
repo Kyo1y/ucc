@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
-import { updateMilestone } from "@/db/tools/sow/updateMilestone";
+import { updateMilestone } from "@/db/tools/sow/milestones/updateMilestone";
 import type { sowMilestones } from "@/db/schema";
 
 // title and description are optional: send only what changed. The

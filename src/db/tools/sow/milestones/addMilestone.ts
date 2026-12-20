@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { sow, sowMilestones } from "../../schema";
+import { sow, sowMilestones } from "../../../schema";
 import { eq, max } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
+import type { WriteRes } from "../../types/writeRes";
 
 type AddMilestoneInput = Pick<
     typeof sowMilestones.$inferInsert,

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
-import { addMilestone } from "@/db/tools/sow/addMilestone";
+import { addMilestone } from "@/db/tools/sow/milestones/addMilestone";
 import type { sowMilestones } from "@/db/schema";
 
 const zAddMilestone = z.object({

@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { GripVerticalIcon, XIcon } from "lucide-react";
 import { Sortable, useSortableItem } from "@/components/sortable";
-import { updateSowAction } from "../../actions/updateSow";
+import { updateSowAction } from "../../actions/sow/updateSow";
 import { useSow } from "./context";
 import { TARGET, type BulletList } from "./checks";
 import { NeedsDot, SaveDot, caretLine, hints, isPlainArrow, useSave } from "./ui";

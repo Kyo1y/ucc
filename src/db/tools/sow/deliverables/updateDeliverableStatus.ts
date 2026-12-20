@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { milestoneDeliverables, projects, sow } from "../../schema";
+import { milestoneDeliverables, projects, sow } from "../../../schema";
 import { and, eq, sql } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
+import type { WriteRes } from "../../types/writeRes";
 
 type UpdateDeliverableStatusInput = Pick<
     typeof milestoneDeliverables.$inferSelect,

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { db } from "@/db";
 import { authorize } from "@/lib/auth";
-import { impactToken, milestoneImpact, needsConfirm, type MilestoneImpact } from "@/db/tools/sow/milestoneImpact";
+import { impactToken, milestoneImpact, needsConfirm, type MilestoneImpact } from "@/db/tools/sow/milestones/milestoneImpact";
 
 const zPreviewRemoveMilestone = z.object({
     projectId: z.uuid(),

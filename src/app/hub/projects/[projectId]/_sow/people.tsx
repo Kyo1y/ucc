@@ -7,10 +7,10 @@ import { Building2Icon, CheckIcon, MailIcon, NetworkIcon, PhoneIcon, PlusIcon, S
 import { Avatar } from "@/components/brand";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { assignToProjectAction } from "../../actions/assignToProject";
-import { removeFromProjectAction } from "../../actions/removeFromProject";
-import { updateProjectRoleAction } from "../../actions/updateProjectRole";
-import { updateSowAction } from "../../actions/updateSow";
+import { assignToProjectAction } from "../../actions/projectMembers/assignToProject";
+import { removeFromProjectAction } from "../../actions/projectMembers/removeFromProject";
+import { updateProjectRoleAction } from "../../actions/projectMembers/updateProjectRole";
+import { updateSowAction } from "../../actions/sow/updateSow";
 import { useSow, type TeamMember } from "./context";
 import { POSITIONS, TARGET, type Position } from "./checks";
 import { REVEAL_EVENT } from "./jump";

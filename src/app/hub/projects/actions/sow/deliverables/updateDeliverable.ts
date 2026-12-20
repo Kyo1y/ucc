@@ -3,26 +3,28 @@
 import { z } from "zod";
 import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
-import { addDeliverable } from "@/db/tools/sow/addDeliverable";
+import { updateDeliverable } from "@/db/tools/sow/deliverables/updateDeliverable";
 import type { milestoneDeliverables } from "@/db/schema";
 
 // "2026-01-15", as a date input gives it; stored as midnight UTC that day
 const zDate = (message: string) => z.iso.date(message).transform((s) => new Date(s));
 
-const zAddDeliverable = z.object({
+// every field except the ids is optional: send only what changed. The
+// description can be blank while drafting; markSowReady requires it
+const zUpdateDeliverable = z.object({
     projectId: z.uuid(),
     milestoneId: z.uuid(),
-    title: z.string().trim().min(1, "Title is required"),
-    // can be left for later while drafting; markSowReady requires it
-    description: z.string().trim().default(""),
-    startDate: zDate("Start date is required"),
-    endDate: zDate("End date is required"),
+    id: z.uuid(),
+    title: z.string().trim().min(1, "Title is required").optional(),
+    description: z.string().trim().optional(),
+    startDate: zDate("Start date is required").optional(),
+    endDate: zDate("End date is required").optional(),
 });
 
-type AddDeliverableInput = z.input<typeof zAddDeliverable>;
-type FieldErrors = Partial<Record<keyof AddDeliverableInput, string[]>>;
+type UpdateDeliverableInput = z.input<typeof zUpdateDeliverable>;
+type FieldErrors = Partial<Record<keyof UpdateDeliverableInput, string[]>>;
 
-export type AddDeliverableResult =
+export type UpdateDeliverableResult =
     | { ok: true; res: typeof milestoneDeliverables.$inferSelect }
     | {
         ok: false;
@@ -30,14 +32,15 @@ export type AddDeliverableResult =
             | "unauthorized"
             | "sow_not_found"
             | "sow_not_draft"
-            | "milestone_not_found"
+            | "deliverable_not_found"
             | "invalid_timeframe"
+            | "nothing_to_update"
             | FieldErrors;
       };
 
-export async function addDeliverableAction(input: AddDeliverableInput): Promise<AddDeliverableResult> {
+export async function updateDeliverableAction(input: UpdateDeliverableInput): Promise<UpdateDeliverableResult> {
     // anyone can call a server action with anything, so check the shape first
-    const parsed = zAddDeliverable.safeParse(input);
+    const parsed = zUpdateDeliverable.safeParse(input);
     if (!parsed.success) {
         return { ok: false, res: z.flattenError(parsed.error).fieldErrors };
     }
@@ -46,13 +49,13 @@ export async function addDeliverableAction(input: AddDeliverableInput): Promise<
         return { ok: false, res: "unauthorized" };
     }
 
-    const added = await addDeliverable(parsed.data);
-    if (!added.ok) {
-        return { ok: false, res: added.res };
+    const updated = await updateDeliverable(parsed.data);
+    if (!updated.ok) {
+        return { ok: false, res: updated.res };
     }
 
     // listProjectDeliverables is cached under this tag
     updateTag(`project:${parsed.data.projectId}:deliverables`);
 
-    return { ok: true, res: added.res };
+    return { ok: true, res: updated.res };
 }

@@ -9,7 +9,7 @@ import { listAllProjects } from "@/lib/projects";
 import { getFile } from "@/db/tools/drive/getFile";
 import { trashFile } from "@/db/tools/drive/trashFile";
 import { createFile } from "@/db/tools/files/createFile";
-import { attachSignedSow } from "@/db/tools/sow/attachSignedSow";
+import { attachSignedSow } from "@/db/tools/sow/signedSow/attachSignedSow";
 import type { sow } from "@/db/schema";
 
 const MAX_SIGNED_SOW_BYTES = 10 * 1024 * 1024;

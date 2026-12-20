@@ -1,8 +1,8 @@
 import { db } from "@/db";
-import { files, sow } from "../../schema";
+import { files, sow } from "../../../schema";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
-import type { Executor } from "../types/executor";
+import type { WriteRes } from "../../types/writeRes";
+import type { Executor } from "../../types/executor";
 
 type AttachSignedSowInput = Pick<typeof sow.$inferSelect, "projectId">
     & { fileId: string };

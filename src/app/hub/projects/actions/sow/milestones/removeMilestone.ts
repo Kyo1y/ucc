@@ -3,30 +3,29 @@
 import { z } from "zod";
 import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
-import { removeDeliverable } from "@/db/tools/sow/removeDeliverable";
+import { removeMilestone } from "@/db/tools/sow/milestones/removeMilestone";
 import { trashFile } from "@/db/tools/drive/trashFile";
-import type { milestoneDeliverables } from "@/db/schema";
+import type { sowMilestones } from "@/db/schema";
 
-const zRemoveDeliverable = z.object({
+const zRemoveMilestone = z.object({
     projectId: z.uuid(),
-    milestoneId: z.uuid(),
     id: z.uuid(),
-    // from previewRemoveDeliverableAction; needed once tasks or files are under the deliverable
+    // from previewRemoveMilestoneAction; needed once tasks or files are under the milestone
     token: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 });
 
-type RemoveDeliverableInput = z.input<typeof zRemoveDeliverable>;
-type FieldErrors = Partial<Record<keyof RemoveDeliverableInput, string[]>>;
+type RemoveMilestoneInput = z.input<typeof zRemoveMilestone>;
+type FieldErrors = Partial<Record<keyof RemoveMilestoneInput, string[]>>;
 
-export type RemoveDeliverableResult =
-    | { ok: true; res: typeof milestoneDeliverables.$inferSelect }
+export type RemoveMilestoneResult =
+    | { ok: true; res: typeof sowMilestones.$inferSelect }
     | {
         ok: false;
         res:
             | "unauthorized"
             | "sow_not_found"
             | "sow_not_draft"
-            | "deliverable_not_found"
+            | "milestone_not_found"
             // tasks or files are under it: preview first, then send the token
             | "confirm_required"
             // the token is from a preview that no longer matches
@@ -34,9 +33,9 @@ export type RemoveDeliverableResult =
             | FieldErrors;
       };
 
-export async function removeDeliverableAction(input: RemoveDeliverableInput): Promise<RemoveDeliverableResult> {
+export async function removeMilestoneAction(input: RemoveMilestoneInput): Promise<RemoveMilestoneResult> {
     // anyone can call a server action with anything, so check the shape first
-    const parsed = zRemoveDeliverable.safeParse(input);
+    const parsed = zRemoveMilestone.safeParse(input);
     if (!parsed.success) {
         return { ok: false, res: z.flattenError(parsed.error).fieldErrors };
     }
@@ -46,8 +45,8 @@ export async function removeDeliverableAction(input: RemoveDeliverableInput): Pr
         return { ok: false, res: "unauthorized" };
     }
 
-    // deletes the deliverable; the database cascades to its tasks and files
-    const removed = await removeDeliverable(parsed.data);
+    // deletes the milestone; the database cascades to its deliverables, tasks and files
+    const removed = await removeMilestone(parsed.data);
     if (!removed.ok) {
         return { ok: false, res: removed.res };
     }
@@ -62,15 +61,16 @@ export async function removeDeliverableAction(input: RemoveDeliverableInput): Pr
         );
         for (const r of results) {
             if (r.status === "rejected" || !r.value.ok) {
-                console.error("Trashing a removed deliverable's file failed", r);
+                console.error("Trashing a removed milestone's file failed", r);
             }
         }
     }
-
+    
     // everything the cascade touched
+    updateTag(`project:${projectId}:milestones`);
     updateTag(`project:${projectId}:deliverables`);
     updateTag(`project:${projectId}:tasks`);
     updateTag(`project:${projectId}:files`);
 
-    return { ok: true, res: removed.res.deliverable };
+    return { ok: true, res: removed.res.milestone };
 }

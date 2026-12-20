@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
-import { reorderDeliverables } from "@/db/tools/sow/reorderDeliverables";
+import { reorderDeliverables } from "@/db/tools/sow/deliverables/reorderDeliverables";
 import type { milestoneDeliverables } from "@/db/schema";
 
 const zReorderDeliverables = z.object({

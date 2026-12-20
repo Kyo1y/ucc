@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { milestoneDeliverables, sow } from "../../schema";
+import { milestoneDeliverables, sow } from "../../../schema";
 import { and, DrizzleQueryError, eq } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
+import type { WriteRes } from "../../types/writeRes";
 import postgres from "postgres";
 
 type UpdateDeliverableInput = Pick<typeof milestoneDeliverables.$inferSelect, "projectId" | "milestoneId" | "id">

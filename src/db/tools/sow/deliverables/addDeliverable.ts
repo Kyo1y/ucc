@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { milestoneDeliverables, sow, sowMilestones } from "../../schema";
+import { milestoneDeliverables, sow, sowMilestones } from "../../../schema";
 import { and, DrizzleQueryError, eq, max } from "drizzle-orm";
-import type { WriteRes } from "../types/writeRes";
+import type { WriteRes } from "../../types/writeRes";
 import postgres from "postgres";
 
 type AddDeliverableInput = Pick<
