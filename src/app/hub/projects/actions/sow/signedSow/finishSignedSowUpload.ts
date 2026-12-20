@@ -118,7 +118,7 @@ export async function finishSignedSowUploadAction(input: FinishSignedSowUploadIn
 
         updateTag(`project:${projectId}:sow`);
         updateTag(`project:${projectId}:files`);
-        updateTag(`files:${uploadedBy}`);
+        updateTag(`member:${uploadedBy}:uploaded-files`);
         return { ok: true, res: signed };
     } catch (e) {
         // already saved by an earlier finish of the same upload (e.g. a double click): keep it

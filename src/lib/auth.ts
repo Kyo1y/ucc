@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { selectFile } from "@/db/tools/files/selectFile";
 import { selectMember } from "@/db/tools/members/selectMember";
 import { getMemberProjectIds } from "./projects";
-import { getAssignedTasks } from "./tasks";
+import { getAssignedTasks } from "./taskAssignments";
 import { getUserFiles } from "./files";
 import { io } from "next/cache";
 

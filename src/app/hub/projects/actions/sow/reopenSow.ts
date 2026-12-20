@@ -59,7 +59,7 @@ export async function reopenSowAction(input: ReopenSowInput): Promise<ReopenSowR
     updateTag(`project:${projectId}:sow`);
     if (signedFile) {
         updateTag(`project:${projectId}:files`);
-        if (signedFile.uploadedBy) updateTag(`files:${signedFile.uploadedBy}`);
+        if (signedFile.uploadedBy) updateTag(`member:${signedFile.uploadedBy}:uploaded-files`);
     }
     // an ongoing project went back to open; the project lists hold its status
     updateTag("projects");

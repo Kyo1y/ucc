@@ -5,14 +5,14 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/db/tools/members/selectMember", () => ({ selectMember: vi.fn() }));
 vi.mock("@/db/tools/files/selectFile", () => ({ selectFile: vi.fn() }));
 vi.mock("@/lib/projects", () => ({ getMemberProjectIds: vi.fn() }));
-vi.mock("@/lib/tasks", () => ({ getAssignedTasks: vi.fn() }));
+vi.mock("@/lib/taskAssignments", () => ({ getAssignedTasks: vi.fn() }));
 vi.mock("@/lib/files", () => ({ getUserFiles: vi.fn() }));
 
 import { auth } from "@/auth";
 import { selectMember } from "@/db/tools/members/selectMember";
 import { getMemberProjectIds } from "@/lib/projects";
 import { ACTIONS, EBOARD_ONLY, authorize } from "./auth";
-import { getAssignedTasks } from "@/lib/tasks";
+import { getAssignedTasks } from "@/lib/taskAssignments";
 import { selectFile } from "@/db/tools/files/selectFile";
 import { getUserFiles } from "./files";
 

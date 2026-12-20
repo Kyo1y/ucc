@@ -23,7 +23,7 @@ export async function removeFromProject(input: RemovalInput[]): Promise<WriteRes
             eq(projectMembers.memberId, m.memberId),
         )))
     ).returning();
-    // callers: for each deleted row, clear both member-projects:${memberId} and tasks:${memberId},
+    // callers: for each deleted row, clear both member:${memberId}:projects and member:${memberId}:task-assignments,
     // because the cascade also removed that member's task assignments in the project
     return {
         ok: true as const,

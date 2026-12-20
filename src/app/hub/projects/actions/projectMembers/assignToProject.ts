@@ -55,7 +55,7 @@ export async function assignToProjectAction(input: AssignToProjectInput): Promis
     }
 
     // getMemberProjectIds is cached under this tag; it decides the member's permissions
-    updateTag(`member-projects:${memberId}`);
+    updateTag(`member:${memberId}:projects`);
     // the project's team list will be cached under this tag
     updateTag(`project:${projectId}:members`);
 

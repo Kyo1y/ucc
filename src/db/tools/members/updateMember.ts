@@ -33,7 +33,7 @@ export async function updateMember(input: UpdateMemberInput): Promise<WriteRes> 
                 .returning({ projectId: projectMembers.projectId });
 
             // callers: for each removedFrom project, clear project:${projectId}:members;
-            // if any, also clear member-projects:${id} and tasks:${id}
+            // if any, also clear member:${id}:projects and member:${id}:task-assignments
             return {
                 ok: true as const,
                 res: { member, removedFrom: removedFrom.map((r) => r.projectId) }

@@ -10,7 +10,7 @@ export async function listActiveProjects() {
 
 export async function getMemberProjectIds(memberId: string) {
     "use cache";
-    cacheTag(`member-projects:${memberId}`);
+    cacheTag(`member:${memberId}:projects`);
 
     return await db.select({ 
         projectId: projectMembers.projectId, 

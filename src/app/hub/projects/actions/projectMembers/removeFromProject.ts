@@ -50,9 +50,10 @@ export async function removeFromProjectAction(input: RemoveFromProjectInput): Pr
     }
 
     // getMemberProjectIds is cached under this tag; it decides the member's permissions
-    updateTag(`member-projects:${memberId}`);
+    updateTag(`member:${memberId}:projects`);
     // getAssignedTasks is cached under this tag; the cascade removed assignments
-    updateTag(`tasks:${memberId}`);
+    updateTag(`member:${memberId}:task-assignments`);
+    updateTag(`project:${projectId}:task-assignments`);
     // the project's team list will be cached under this tag
     updateTag(`project:${projectId}:members`);
 

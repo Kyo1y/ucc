@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 
 export async function getUserFiles(userId: string) {
     "use cache"
-    cacheTag(`files:${userId}`);
+    cacheTag(`member:${userId}:uploaded-files`);
 
     const userFiles = await db.select({ 
         id: files.id, 
