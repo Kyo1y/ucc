@@ -1,5 +1,6 @@
-import { pgTable, pgEnum, uuid, text, timestamp, primaryKey, date, check, integer, foreignKey, bigint, uniqueIndex, index, PgTableExtraConfigValue, unique } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, text, timestamp, primaryKey, date, check, integer, foreignKey, bigint, uniqueIndex, index, PgTableExtraConfigValue, unique, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { DoneItem } from "./tools/types/doneItem";
 
 export const memberRole = pgEnum("member_role", ["member", "eboard", "alumni"]);
 export const memberStatus = pgEnum("member_status", ["invited", "active", "disabled"]);
@@ -8,6 +9,7 @@ export const projectStatus = pgEnum("project_status", ["open", "ongoing", "close
 export const taskStatus = pgEnum("task_status", ["ongoing", "completed", "cancelled"]);
 export const sowStatus = pgEnum("sow_status", ["draft", "ready"]);
 export const fileScope = pgEnum("file_scope", ["org", "eboard", "project", "sow", "milestone", "deliverable", "task"]);
+export const checkInStatus = pgEnum("check_in_status", ["good", "risk", "stalled"]);
 
 
 export const clients = pgTable("clients", {
@@ -279,4 +281,20 @@ export const milestoneDeliverables = pgTable("milestone_deliverables", {
     }).onDelete("cascade"),
     check("valid_timeframe",
          sql`${t.startDate} <= ${t.endDate}`),
+]);
+
+
+export const checkIns = pgTable("check_ins", {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+    status: checkInStatus("status").notNull(),
+    report: text("report"),
+    blockers: text("blockers"),
+    lastClientContact: date("last_client_contact").notNull(),
+    weekOf: date("week_of").notNull(), // the Friday this check-in counts for
+    authorId: uuid("author_id").references(() => members.id, { onDelete: "set null" }),
+    done: jsonb("done").$type<DoneItem[]>().notNull().default(sql`'[]'::jsonb`),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+    unique("one_check_in_per_week").on(t.projectId, t.weekOf),
 ]);

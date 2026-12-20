@@ -100,6 +100,7 @@ const policies = {
     "project:unassign-task": isProjectManager,
     "project:update": isProjectManager,
     "project:bind-term": isProjectManager,
+    "project:check-in": isProjectManager,
     "member:update": async(userId: string, targetId: string) => {
         return userId === targetId;
     },

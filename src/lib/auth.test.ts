@@ -113,6 +113,7 @@ const MANAGER_ONLY = [
     "project:unassign-task",
     "project:update",
     "project:bind-term",
+    "project:check-in",
 ] as const;
 
 describe.each(MANAGER_ONLY)("%s (manager only)", (action) => {
