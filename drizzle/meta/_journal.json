@@ -57,6 +57,13 @@
       "when": 1797392373043,
       "tag": "0007_thin_bishop",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797740104189,
+      "tag": "0008_ongoing_project_check_ins",
+      "breakpoints": true
     }
   ]
 }
