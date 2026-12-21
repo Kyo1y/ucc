@@ -175,7 +175,7 @@ export function Bullets({ list, heading, placeholder, className }: BulletsProps)
                         {items.map((item, i) => (
                             <li key={i} className="flex items-start gap-2.5 py-0.5">
                                 <span aria-hidden className="mt-[9px] size-[5px] shrink-0 rounded-full bg-primary/55" />
-                                <span className="py-[3px] leading-snug">{item}</span>
+                                <span className="min-w-0 wrap-anywhere py-[3px] leading-snug">{item}</span>
                             </li>
                         ))}
                     </ul>

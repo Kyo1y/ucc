@@ -3,10 +3,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { CheckIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-import { addDays, fmtShort, fmtWeekday, toDays, weekdayIndex } from "@/app/hub/projects/[projectId]/_sow/dates";
-import { TODAY, type Milestone, type Task } from "./data";
-import { isBehind, isCurrent, isLate, useMock } from "./store";
+import { cn, pageZoom } from "@/lib/utils";
+import { addDays, fmtShort, fmtWeekday, toDays, weekdayIndex } from "../_sow/dates";
+import type { Milestone, Task } from "./data";
+import { useOngoing } from "./store";
 import { AddTaskLine, Assignees, ShowDone, TaskRow, sortTasks } from "./bits";
 
 // The plan as one static chart: a row per milestone on one time axis, the
@@ -29,17 +29,19 @@ type Scale = { x: (day: string) => number; mondays: string[]; days: number };
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 const pct = (n: number) => `${n * 100}%`;
 
-// the whole project, with today in it. It never changes while the page is open
+// the whole project, including today and dated milestone tasks
 function useScale(): Scale {
-    const { deliverables, tasks } = useMock();
+    const { deliverables, tasks, today } = useOngoing();
     const dated = tasks.filter((t) => t.milestoneId && t.deadline).map((t) => t.deadline!);
-    const days = [...deliverables.flatMap((d) => [d.start, d.end]), ...dated, TODAY].sort();
+    const days = [...deliverables.flatMap((d) => [d.start, d.end]), ...dated, today].sort();
     const start = addDays(days[0], -2);
     const end = addDays(days.at(-1)!, 3);
     const span = toDays(end) - toDays(start);
 
     const mondays: string[] = [];
-    for (let d = start; d <= end; d = addDays(d, 1)) if (weekdayIndex(d) === 0) mondays.push(d);
+    // Keep the weekly labels legible even for projects with dates far apart.
+    const weeksPerTick = Math.max(1, Math.ceil(span / 7 / 60));
+    for (let d = addDays(start, (7 - weekdayIndex(start)) % 7); d <= end; d = addDays(d, 7 * weeksPerTick)) mondays.push(d);
     return { x: (day) => (toDays(day) - toDays(start)) / span, mondays, days: span };
 }
 
@@ -48,7 +50,7 @@ function useScale(): Scale {
 const MIN_WEEK_PX = 56;
 
 export function PlanView() {
-    const { milestones, cards } = useMock();
+    const { milestones } = useOngoing();
     const scale = useScale();
     const scroller = useRef<HTMLDivElement>(null);
     const fadeLeft = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function PlanView() {
         const center = () => {
             const today = box.querySelector<HTMLElement>("[data-today]");
             if (today && box.scrollWidth > box.clientWidth) {
-                box.scrollLeft += today.getBoundingClientRect().left - box.getBoundingClientRect().left - box.clientWidth / 2;
+                box.scrollLeft += (today.getBoundingClientRect().left - box.getBoundingClientRect().left) / pageZoom() - box.clientWidth / 2;
             }
             edges();
         };
@@ -93,7 +95,7 @@ export function PlanView() {
             {/* edge to edge of the work area (its p-5), so a scrolled chart runs to the screen's sides */}
             <div className="relative -mx-5">
                 <div ref={scroller} className="overflow-x-auto px-5">
-                    <div className="relative" style={{ minWidth: (scale.days / 7) * MIN_WEEK_PX }}>
+                    <div className="relative" style={{ minWidth: Math.max(1, scale.mondays.length) * MIN_WEEK_PX }}>
                         <Axis scale={scale} />
                         <div className="relative">
                             <Gridlines scale={scale} />
@@ -107,8 +109,6 @@ export function PlanView() {
                 <EdgeStrip ref={fadeRight} side="right" />
             </div>
             <ProjectWide />
-            {/* the dock stands over the bottom of the page: room to scroll everything above it */}
-            {cards.length > 0 && <div aria-hidden className="h-[min(36rem,70dvh)]" />}
         </div>
     );
 }
@@ -135,10 +135,10 @@ function EdgeStrip({ side, ref }: { side: "left" | "right"; ref: React.Ref<HTMLD
 // week starts along the top, each under the project week it begins
 // (counted like the header's "Week n of m"; this week's in garnet), and where today is
 function Axis({ scale }: { scale: Scale }) {
-    const { deliverables } = useMock();
-    const start = deliverables.map((d) => d.start).sort()[0];
+    const { deliverables, today } = useOngoing();
+    const start = deliverables.map((d) => d.start).sort()[0] ?? today;
     const weekOf = (day: string) => Math.floor((toDays(day) - toDays(start)) / 7) + 1;
-    const thisMonday = scale.mondays.filter((d) => d <= TODAY).at(-1);
+    const thisMonday = scale.mondays.filter((d) => d <= today).at(-1);
 
     return (
         <div className="relative h-11">
@@ -150,7 +150,7 @@ function Axis({ scale }: { scale: Scale }) {
             ))}
             <span
                 className="absolute top-[1.125rem] z-10 -translate-x-1/2 rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground"
-                style={{ left: pct(scale.x(TODAY) + 0.5 * dayWidth(scale)) }}
+                style={{ left: pct(scale.x(today) + 0.5 * dayWidth(scale)) }}
             >
                 Today
             </span>
@@ -158,16 +158,17 @@ function Axis({ scale }: { scale: Scale }) {
     );
 }
 
-const dayWidth = (scale: Scale) => scale.x(addDays(TODAY, 1)) - scale.x(TODAY);
+const dayWidth = (scale: Scale) => 1 / scale.days;
 
 // faint week lines and today's line, behind the rows
 function Gridlines({ scale }: { scale: Scale }) {
+    const { today } = useOngoing();
     return (
         <div aria-hidden className="pointer-events-none absolute inset-0">
             {scale.mondays.map((d) => (
                 <span key={d} className="absolute inset-y-0 w-px bg-black/[0.045]" style={{ left: pct(scale.x(d)) }} />
             ))}
-            <span data-today className="absolute inset-y-0 w-px bg-primary/50" style={{ left: pct(scale.x(TODAY) + 0.5 * dayWidth(scale)) }} />
+            <span data-today className="absolute inset-y-0 w-px bg-primary/50" style={{ left: pct(scale.x(today) + 0.5 * dayWidth(scale)) }} />
         </div>
     );
 }
@@ -184,13 +185,13 @@ const BAR = {
 // one milestone: its name over the start of its bar, its tasks as dots.
 // A click anywhere but a dot opens or closes its card
 function Row({ m, number, scale }: { m: Milestone; number: number; scale: Scale }) {
-    const { deliverables, tasks, cards, toggleCard } = useMock();
+    const { deliverables, tasks, cards, toggleCard, isBehind, isCurrent } = useOngoing();
     const own = deliverables.filter((d) => d.milestoneId === m.id);
     const mine = tasks.filter((t) => t.milestoneId === m.id && t.status !== "cancelled");
     const delivered = own.filter((d) => d.completedAt).length;
     const allDone = own.length > 0 && delivered === own.length;
     const tone = allDone ? "done" : own.some(isBehind) ? "behind" : own.some(isCurrent) ? "now" : "later";
-    const open = cards.some((c) => c.milestoneId === m.id);
+    const open = cards.some((c) => c.kind === "milestone" && c.id === m.id);
 
     const start = own.map((d) => d.start).sort()[0];
     const end = own.map((d) => d.end).sort().at(-1);
@@ -198,6 +199,19 @@ function Row({ m, number, scale }: { m: Milestone; number: number; scale: Scale 
     const r = end ? clamp(scale.x(addDays(end, 1))) : 0;
     // late in the project, the name hangs from the bar's end so it stays on screen
     const nameAtEnd = l > 0.7;
+    // one piece of bar per deliverable, in start order, colored by its own state,
+    // so only a late one is orange. One that overlaps the next stops where the
+    // next starts; pieces that touch meet at a thin square cut, and a gap
+    // between deliverables stays empty. Only drawn: the row stays one button
+    const pieces = [...own]
+        .sort((a, b) => a.start.localeCompare(b.start))
+        .map((d, i, all) => {
+            const next = all[i + 1];
+            const stop = next && next.start < addDays(d.end, 1) ? next.start : addDays(d.end, 1);
+            const tone: keyof typeof BAR = d.completedAt ? "done" : isBehind(d) ? "behind" : isCurrent(d) ? "now" : "later";
+            return { id: d.id, from: d.start, stop, tone };
+        })
+        .filter((piece) => piece.stop > piece.from);
 
     return (
         <div className={cn("group relative h-[3.25rem] rounded-xl transition", open ? "bg-primary/[0.05]" : "hover:bg-black/[0.025]")}>
@@ -210,26 +224,43 @@ function Row({ m, number, scale }: { m: Milestone; number: number; scale: Scale 
                 className="absolute inset-0 rounded-xl"
             />
             <span
-                className="pointer-events-none absolute top-1 flex items-baseline gap-1.5 px-1 whitespace-nowrap"
-                style={nameAtEnd ? { right: pct(1 - r) } : { left: pct(l) }}
+                className="pointer-events-none absolute top-1 flex min-w-0 items-baseline gap-1.5 overflow-hidden px-1 whitespace-nowrap"
+                style={nameAtEnd ? { right: pct(1 - r), maxWidth: pct(r) } : { left: pct(l), maxWidth: pct(1 - l) }}
             >
                 {allDone ? (
                     <CheckIcon className="size-3 self-center text-success" strokeWidth={3} />
                 ) : (
                     <span className={cn("text-[12px] font-semibold tabular-nums", tone === "now" || tone === "behind" ? "text-primary" : "text-muted-foreground")}>{number}</span>
                 )}
-                <span className={cn("text-[13px] font-semibold", allDone && "text-muted-foreground")}>{m.title}</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className={cn("min-w-0 truncate text-[13px] font-semibold", allDone && "text-muted-foreground")}>{m.title}</span>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
                     {allDone ? `${own.length} delivered` : `${delivered} of ${own.length} delivered`}
                 </span>
             </span>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8">
-                {start && end && (
-                    <span
-                        className={cn("absolute top-1/2 h-6 -translate-y-1/2 rounded-full transition group-hover:brightness-95", BAR[tone], open && "ring-2 ring-primary/25 ring-inset")}
-                        style={{ left: pct(l), width: pct(r - l) }}
-                    />
-                )}
+                {pieces.map((piece, i) => {
+                    const joinsPrev = pieces[i - 1]?.stop === piece.from;
+                    const joinsNext = pieces[i + 1]?.from === piece.stop;
+                    const from = clamp(scale.x(piece.from));
+                    const stop = clamp(scale.x(piece.stop));
+                    // a 3px cut where two pieces meet, half taken from each
+                    return (
+                        <span
+                            key={piece.id}
+                            className={cn(
+                                "absolute top-1/2 h-6 -translate-y-1/2 transition group-hover:brightness-95",
+                                BAR[piece.tone],
+                                !joinsPrev && "rounded-l-full",
+                                !joinsNext && "rounded-r-full",
+                                open && "ring-2 ring-primary/25 ring-inset",
+                            )}
+                            style={{
+                                left: `calc(${pct(from)} + ${joinsPrev ? 1.5 : 0}px)`,
+                                width: `calc(${pct(stop - from)} - ${(joinsPrev ? 1.5 : 0) + (joinsNext ? 1.5 : 0)}px)`,
+                            }}
+                        />
+                    );
+                })}
                 <Dots tasks={mine} scale={scale} />
             </div>
         </div>
@@ -251,7 +282,7 @@ function Dots({ tasks, scale }: { tasks: Task[]; scale: Scale }) {
 }
 
 function Dot({ day, group, x }: { day: string; group: Task[]; x: number }) {
-    const { openInCard } = useMock();
+    const { openInCard, isLate } = useOngoing();
     const [open, setOpen] = useState(false);
     // after a task opens from here, hover doesn't reopen the list until the
     // pointer has left the dot (a tap counts as hovering until then)
@@ -309,7 +340,7 @@ function Dot({ day, group, x }: { day: string; group: Task[]; x: number }) {
 
 // tasks that belong to no milestone: weekly updates, feedback forms
 function ProjectWide() {
-    const { tasks, addTask } = useMock();
+    const { tasks } = useOngoing();
     const [showDone, setShowDone] = useState(false);
     const general = sortTasks(tasks.filter((t) => !t.milestoneId));
     const open = general.filter((t) => t.status === "ongoing");
@@ -326,7 +357,7 @@ function ProjectWide() {
                 {showDone && finished.map((t) => <TaskRow key={t.id} task={t} />)}
             </ul>
             <ShowDone count={finished.length} open={showDone} onToggle={() => setShowDone((v) => !v)} />
-            <AddTaskLine onAdd={(title) => addTask({ title, milestoneId: null, deliverableId: null })} />
+            <AddTaskLine />
         </section>
     );
 }

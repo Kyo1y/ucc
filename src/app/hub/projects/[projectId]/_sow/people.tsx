@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useLayoutEffect, useOptimistic, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { toast } from "sonner";
 import { Building2Icon, CheckIcon, MailIcon, NetworkIcon, PhoneIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "lucide-react";
@@ -14,7 +14,7 @@ import { updateSowAction } from "../../actions/sow/updateSow";
 import { useSow, type TeamMember } from "./context";
 import { POSITIONS, TARGET, type Position } from "./checks";
 import { REVEAL_EVENT } from "./jump";
-import { BlockTitle, DIM_WHEN_READY, EditableText, SaveDot, hints, removeWithUndo, useSave } from "./ui";
+import { BlockTitle, DIM_WHEN_READY, EditableText, SaveDot, hints, useSave } from "./ui";
 
 // Who's involved. Every slot works the same way: click it to pick someone
 // from a search list, × to clear it. Empty slots the SOW needs are amber.
@@ -218,9 +218,8 @@ function TeamSection() {
     const { projectId, team, members, canEdit, isEboard } = useSow();
     const [sectionRef, listRef, fit] = useRowsThatFit();
     const [saveState, save] = useSave();
-    // removed, but Undo is still possible: hidden until then
-    const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-    const shown = team.filter((t) => !hidden.has(t.memberId));
+    // someone removed is gone at once, while the server catches up
+    const [shown, hide] = useOptimistic(team, (list, memberId: string) => list.filter((t) => t.memberId !== memberId));
     const managers = shown.filter((t) => t.projectRole === "manager");
     const analysts = shown.filter((t) => t.projectRole === "analyst");
     // anyone on the project, in any role, can't be added again; only regular members join projects
@@ -237,16 +236,14 @@ function TeamSection() {
             onSaved: () => toast(`${t.name} is now ${projectRole === "manager" ? "a project manager" : "an analyst"}`),
         });
     }
+    // removed right away; Undo adds them back in the same role. A draft SOW's
+    // project hasn't started, so there are no task assignments to lose
     function remove(t: TeamMember) {
-        removeWithUndo({
-            message: `${t.name} removed from the project`,
-            hide: () => setHidden((h) => new Set(h).add(t.memberId)),
-            restore: () => setHidden((h) => {
-                const next = new Set(h);
-                next.delete(t.memberId);
-                return next;
+        save(() => removeFromProjectAction({ projectId, memberId: t.memberId }), {
+            optimistic: () => hide(t.memberId),
+            onSaved: () => toast(`${t.name} removed from the project`, {
+                action: { label: "Undo", onClick: () => add(t.memberId, t.projectRole) },
             }),
-            remove: () => removeFromProjectAction({ projectId, memberId: t.memberId }),
         });
     }
 
@@ -353,7 +350,7 @@ function MoreTeam({ hidden, all }: { hidden: Entry[]; all: Entry[] }) {
             </PopoverTrigger>
             <PopoverContent side="left" align="end" sideOffset={12} className="w-72 p-1.5">
                 <p className="px-2 pt-1 pb-1.5 text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Team · {all.filter((e) => e.member).length}</p>
-                <div className="flex max-h-[70vh] flex-col gap-0.5 overflow-y-auto">
+                <div className="flex max-h-[calc(70vh/var(--hub-scale))] flex-col gap-0.5 overflow-y-auto">
                     {all.map((e) => <Fragment key={e.key}>{e.node}</Fragment>)}
                 </div>
             </PopoverContent>

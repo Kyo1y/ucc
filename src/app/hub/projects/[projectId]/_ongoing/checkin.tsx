@@ -4,11 +4,12 @@ import { useState } from "react";
 import { CheckIcon, NotebookPenIcon, PencilLineIcon, TriangleAlertIcon } from "lucide-react";
 import { Avatar, Pill, type Tone } from "@/components/brand";
 import { cn } from "@/lib/utils";
-import { daysLate } from "@/domain/checkIns";
-import { fmtShort, fmtWeekday, toDays } from "@/app/hub/projects/[projectId]/_sow/dates";
-import { TODAY, type CheckInStatus, type MockCheckIn } from "./data";
-import { personName, useMock } from "./store";
+import { daysLate, nyDay } from "@/domain/checkIns";
+import { fmtShort, fmtWeekday, toDays } from "../_sow/dates";
+import type { CheckInStatus, CheckIn } from "./data";
+import { useOngoing } from "./store";
 import { Sheet, SheetButton, SheetLabel } from "./bits";
+import { DateField } from "./date-field";
 
 export const STATUS: Record<CheckInStatus, { label: string; tone: Tone }> = {
     good: { label: "On track", tone: "success" },
@@ -18,7 +19,7 @@ export const STATUS: Record<CheckInStatus, { label: string; tone: Tone }> = {
 
 // the PM's word from the latest check-in, next to the project's name
 export function HealthPill() {
-    const { latestCheckIn, showView } = useMock();
+    const { latestCheckIn, showView } = useOngoing();
     if (!latestCheckIn) return null;
     const s = STATUS[latestCheckIn.status];
     return (
@@ -36,23 +37,23 @@ export function HealthPill() {
 // ---- the form ----
 
 export function CheckInSheet() {
-    const { checkInOpen, setCheckInOpen } = useMock();
+    const { checkInOpen, setCheckInOpen, canManage } = useOngoing();
     return (
-        <Sheet open={checkInOpen} onClose={() => setCheckInOpen(false)} label="Check-in" fromBottom>
-            {checkInOpen && <CheckInForm onDone={() => setCheckInOpen(false)} />}
+        <Sheet open={checkInOpen && canManage} onClose={() => setCheckInOpen(false)} label="Check-in">
+            <CheckInForm onDone={() => setCheckInOpen(false)} />
         </Sheet>
     );
 }
 
 function CheckInForm({ onDone }: { onDone: () => void }) {
-    const { nextWeekOf, previous, suggestedDone, submitCheckIn, checkIns } = useMock();
+    const { nextWeekOf, previous, suggestedDone, submitCheckIn, due, today, saving } = useOngoing();
     const [status, setStatus] = useState<CheckInStatus | null>(null);
     const [keep, setKeep] = useState<Set<string>>(() => new Set(suggestedDone.map((d) => `${d.kind}:${d.id}`)));
     const [report, setReport] = useState("");
     const [blockers, setBlockers] = useState("");
     const [lastClientContact, setLastClientContact] = useState("");
-    const alreadySent = checkIns.some((c) => c.weekOf === nextWeekOf);
-    const ready = !!status && !!lastClientContact && lastClientContact <= TODAY;
+    const alreadySent = due.state === "done";
+    const ready = !!status && !!lastClientContact && lastClientContact <= today;
 
     function toggle(key: string) {
         setKeep((s) => {
@@ -135,37 +136,36 @@ function CheckInForm({ onDone }: { onDone: () => void }) {
                     value={report}
                     onChange={(e) => setReport(e.target.value)}
                     rows={3}
-                    placeholder="What the list doesn't say: how the client meeting went, what's next…"
-                    className="field w-full resize-y rounded-xl py-2.5 text-[14px] leading-relaxed"
+                    placeholder="Client updates and next steps"
+                    className="field min-h-24 w-full resize-y rounded-xl py-2.5 text-[14px] leading-relaxed"
                 />
 
                 <SheetLabel className="mt-6">Anything blocking you?</SheetLabel>
                 <input
                     value={blockers}
                     onChange={(e) => setBlockers(e.target.value)}
-                    placeholder="Leave blank if not"
+                    placeholder="Describe any blockers"
                     className="field h-10 w-full rounded-xl text-[14px]"
                 />
 
                 <SheetLabel className="mt-6">Last client contact</SheetLabel>
-                <input
-                    type="date"
-                    value={lastClientContact}
-                    max={TODAY}
-                    onChange={(e) => setLastClientContact(e.target.value)}
-                    className="field h-10 w-auto rounded-xl text-[14px]"
+                <DateField
+                    label="Last client contact"
+                    value={lastClientContact || null}
+                    max={today}
+                    onChange={(day) => setLastClientContact(day ?? "")}
                 />
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] px-6 py-3 sm:px-8">
                 <button
                     type="button"
-                    disabled={!ready}
-                    onClick={() => {
-                        if (status && submitCheckIn({ status, report, blockers, lastClientContact, keep })) onDone();
+                    disabled={!ready || saving}
+                    onClick={async () => {
+                        if (status && await submitCheckIn({ status, report, blockers, lastClientContact, keep })) onDone();
                     }}
-                    className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40"
+                    className={cn("inline-flex h-9 items-center rounded-full bg-primary px-4 text-[14px] font-medium text-primary-foreground transition hover:bg-primary/90", !ready && "opacity-40")}
                 >
-                    Send check-in
+                    {saving ? "Sending…" : "Send check-in"}
                 </button>
             </div>
         </>
@@ -176,35 +176,35 @@ function CheckInForm({ onDone }: { onDone: () => void }) {
 
 // every Friday since the first one due, newest first: what was sent, or a gap
 export function CheckInsView() {
-    const { checkIns, due, nextWeekOf, setCheckInOpen } = useMock();
+    const { checkIns, due, setCheckInOpen, canManage } = useOngoing();
     // this week's is in: another can't be sent, only added to
-    const sentThisWeek = checkIns.some((c) => c.weekOf === nextWeekOf);
-    const rows: ({ kind: "sent"; c: MockCheckIn } | { kind: "missed"; weekOf: string })[] = [
+    const sentThisWeek = due.state === "done";
+    const rows: ({ kind: "sent"; c: CheckIn } | { kind: "missed"; weekOf: string })[] = [
         ...checkIns.map((c) => ({ kind: "sent" as const, c })),
         ...due.missed.map((weekOf) => ({ kind: "missed" as const, weekOf })),
     ].sort((a, b) => (b.kind === "sent" ? b.c.weekOf : b.weekOf).localeCompare(a.kind === "sent" ? a.c.weekOf : a.weekOf));
     const owed = due.state === "due_soon" || due.state === "due_today" || due.state === "late";
 
     return (
-        <div className="max-w-3xl">
+        <div className="min-w-0 max-w-3xl wrap-anywhere">
             <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
                 <span>{checkIns.length} sent</span>
                 {due.missed.length > 0 && <span className="text-warning">· {due.missed.length} missed</span>}
-                <button
+                {canManage && <button
                     type="button"
                     disabled={sentThisWeek}
                     onClick={() => setCheckInOpen(true)}
-                    className="ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-primary transition hover:bg-accent disabled:pointer-events-none disabled:text-muted-foreground/60"
+                    className="ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-primary transition hover:bg-accent disabled:text-muted-foreground/60 disabled:hover:bg-transparent"
                 >
                     <NotebookPenIcon className="size-3.5" /> Write check-in
-                </button>
-                {sentThisWeek && (
-                    <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
-                        This week&rsquo;s is sent. You can add to it using <PencilLineIcon className="size-3" aria-label="Add to this" />
+                </button>}
+                {sentThisWeek && canManage && (
+                    <span className="text-[12px] text-muted-foreground">
+                        This week&apos;s check-in is done. You can add to it using <PencilLineIcon className="inline-block size-3 align-text-bottom" aria-label="Add to this" />
                     </span>
                 )}
             </div>
-            {owed && (
+            {owed && canManage && (
                 <button
                     type="button"
                     onClick={() => setCheckInOpen(true)}
@@ -245,16 +245,16 @@ export function CheckInsView() {
 //
 // The latest one shows what got done and its status in color; older ones
 // fold it, and their status is grey
-function CheckInEntry({ c }: { c: MockCheckIn }) {
-    const { appendCheckIn, latestCheckIn } = useMock();
+function CheckInEntry({ c }: { c: CheckIn }) {
+    const { appendCheckIn, latestCheckIn, personName, canManage, saving } = useOngoing();
     const latest = latestCheckIn?.id === c.id;
     const [showDone, setShowDone] = useState(latest);
     const [adding, setAdding] = useState(false);
     const [addReport, setAddReport] = useState("");
     const [addBlockers, setAddBlockers] = useState("");
-    const late = daysLate({ weekOf: c.weekOf, submittedAt: new Date(c.submittedAt) });
+    const late = daysLate({ weekOf: c.weekOf, submittedAt: c.submittedAt });
     const s = STATUS[c.status];
-    const contactGap = toDays(c.weekOf) - toDays(c.lastClientContact);
+    const contactGap = toDays(nyDay(c.submittedAt)) - toDays(c.lastClientContact);
 
     return (
         <li className="rounded-2xl ring-1 ring-black/[0.07]">
@@ -262,7 +262,7 @@ function CheckInEntry({ c }: { c: MockCheckIn }) {
                 <span className="text-[14px] font-semibold tabular-nums">{fmtWeekday(c.weekOf)}</span>
                 {/* only the latest says how the project is now; older ones are history, in grey */}
                 <Pill tone={latest ? s.tone : undefined}>{s.label}</Pill>
-                <span className="ml-auto flex items-center gap-2 text-[12px] text-muted-foreground">
+                <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
                     <Avatar name={personName(c.authorId)} size={20} />
                     <span className="text-foreground/80">{personName(c.authorId)}</span>·
                     {late > 0 ? <span className="font-medium text-warning">{late} day{late > 1 ? "s" : ""} late</span> : "On time"}
@@ -316,7 +316,7 @@ function CheckInEntry({ c }: { c: MockCheckIn }) {
                 </Field>
             </dl>
 
-            {!adding && (
+            {canManage && !adding && (
                 <div className="flex border-t border-black/[0.06] px-4 py-2">
                     <button
                         type="button"
@@ -328,38 +328,53 @@ function CheckInEntry({ c }: { c: MockCheckIn }) {
                     </button>
                 </div>
             )}
-            {adding && (
-                <div className="flex flex-col gap-2 border-t border-black/[0.06] px-4 py-3">
-                    <textarea
-                        autoFocus
-                        value={addReport}
-                        onChange={(e) => setAddReport(e.target.value)}
-                        rows={2}
-                        placeholder="Add to the report"
-                        className="field w-full resize-y rounded-xl py-2 text-[14px]"
-                    />
-                    <input
-                        value={addBlockers}
-                        onChange={(e) => setAddBlockers(e.target.value)}
-                        placeholder="Add a blocker"
-                        className="field h-9 w-full rounded-xl text-[14px]"
-                    />
-                    <p className="text-[12px] text-muted-foreground">Shows as &ldquo;Added later: …&rdquo; under what was sent.</p>
-                    <div className="flex justify-end gap-2">
-                        <SheetButton onClick={() => { setAdding(false); setAddReport(""); setAddBlockers(""); }} className="bg-transparent">
-                            Cancel
-                        </SheetButton>
-                        <SheetButton
-                            disabled={!addReport.trim() && !addBlockers.trim()}
-                            onClick={() => {
-                                appendCheckIn(c.id, { report: addReport, blockers: addBlockers });
-                                setAdding(false);
-                                setAddReport("");
-                                setAddBlockers("");
-                            }}
-                        >
-                            Add
-                        </SheetButton>
+            {canManage && adding && (
+                <div className="border-t border-black/[0.06] px-4 py-3">
+                    <div className="overflow-hidden rounded-xl bg-secondary/50 ring-1 ring-black/[0.08]">
+                        <label className="block px-3.5 py-2.5 transition-colors focus-within:bg-card">
+                            <span className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                                <PencilLineIcon className="size-3.5" /> Notes
+                            </span>
+                            <textarea
+                                autoFocus
+                                value={addReport}
+                                onChange={(e) => setAddReport(e.target.value)}
+                                placeholder="Add an update or next step"
+                                className="field-sizing-content mt-1 block min-h-12 w-full resize-none bg-transparent text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
+                            />
+                        </label>
+                        <label className="block border-t border-black/[0.06] px-3.5 py-2.5 transition-colors focus-within:bg-card">
+                            <span className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                                <TriangleAlertIcon className="size-3.5 text-warning" /> Blockers
+                            </span>
+                            <textarea
+                                value={addBlockers}
+                                onChange={(e) => setAddBlockers(e.target.value)}
+                                placeholder="Describe any new blockers"
+                                className="field-sizing-content mt-1 block min-h-5 w-full resize-none bg-transparent text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
+                            />
+                        </label>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <p className="text-[12px] text-muted-foreground">Appears as <span className="rounded bg-secondary px-1 py-px text-[10px] font-semibold tracking-wide uppercase">Added later</span></p>
+                        <div className="ml-auto flex items-center gap-1.5">
+                            <SheetButton onClick={() => { setAdding(false); setAddReport(""); setAddBlockers(""); }} className="rounded-full bg-transparent">
+                                Cancel
+                            </SheetButton>
+                            <SheetButton
+                                disabled={saving || (!addReport.trim() && !addBlockers.trim())}
+                                className={cn("rounded-full bg-primary text-primary-foreground hover:bg-primary/90", (addReport.trim() || addBlockers.trim()) && "disabled:opacity-100")}
+                                onClick={async () => {
+                                    if (await appendCheckIn(c.id, { report: addReport, blockers: addBlockers })) {
+                                        setAdding(false);
+                                        setAddReport("");
+                                        setAddBlockers("");
+                                    }
+                                }}
+                            >
+                                Add to check-in
+                            </SheetButton>
+                        </div>
                     </div>
                 </div>
             )}
@@ -387,7 +402,7 @@ function Paragraphs({ text }: { text: string }) {
             {text.split("\n\n").map((p, i) => {
                 const later = p.startsWith("Added later: ");
                 return (
-                    <p key={i} className="whitespace-pre-wrap">
+                    <p key={i} className="whitespace-pre-wrap wrap-anywhere">
                         {later && <span className="mr-1.5 rounded bg-secondary px-1 py-px text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Added later</span>}
                         {later ? p.slice("Added later: ".length) : p}
                     </p>

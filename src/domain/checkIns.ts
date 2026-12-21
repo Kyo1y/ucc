@@ -33,21 +33,16 @@ export function fridayOnOrAfter(day: string): string {
 // a missed Friday can still be sent late until the Monday after
 const LATE_GRACE_DAYS = 3;
 
-// last Friday's check-in, if it's missing and can still be sent late
-function openLateFriday(today: string, startDay: string, weeksDone: Set<string>): string | null {
-    const last = addDays(fridayOnOrAfter(today), -7);
-    const countsForProject = last >= fridayOnOrAfter(startDay);
-    const inGrace = daysBetween(last, today) <= LATE_GRACE_DAYS;
-    return countsForProject && inGrace && !weeksDone.has(last) ? last : null;
-}
-
 // ---- on submit ----
 
-// the Friday a check-in sent today counts for: last Friday's (late) if it's
-// missing and it's Saturday to Monday, otherwise this week's.
-// If that Friday already has a check-in, the form edits it
+// The Friday a check-in counts for. Saturday and Sunday still belong to
+// that Friday's week. On Monday, a missing check-in can still be sent late.
 export function weekOfForSubmit(today: string, startDay: string, weeksDone: string[]): string {
-    return openLateFriday(today, startDay, new Set(weeksDone)) ?? fridayOnOrAfter(today);
+    const friday = fridayOnOrAfter(today);
+    const last = addDays(friday, -7);
+    const elapsed = daysBetween(last, today);
+    const stillCurrent = elapsed <= 2 || (elapsed <= LATE_GRACE_DAYS && !weeksDone.includes(last));
+    return last >= fridayOnOrAfter(startDay) && stillCurrent ? last : friday;
 }
 
 // days after its Friday a check-in came in; 0 means on time
@@ -95,20 +90,20 @@ export type CheckInDue = {
 // begin: the first Friday on or after it is the first one due
 export function checkInDue(today: string, startDay: string, weeksDone: string[]): CheckInDue {
     const done = new Set(weeksDone);
-    const friday = fridayOnOrAfter(today);
-    const lateFriday = openLateFriday(today, startDay, done);
+    const weekOf = weekOfForSubmit(today, startDay, weeksDone);
 
     const missed: string[] = [];
-    for (let f = fridayOnOrAfter(startDay); f < friday; f = addDays(f, 7)) {
-        if (!done.has(f) && f !== lateFriday) missed.push(f);
+    for (let f = fridayOnOrAfter(startDay); f < weekOf; f = addDays(f, 7)) {
+        if (!done.has(f)) missed.push(f);
     }
 
-    if (lateFriday) return { state: "late", weekOf: lateFriday, daysLate: daysBetween(lateFriday, today), missed };
+    const lateDays = daysBetween(weekOf, today);
+    if (!done.has(weekOf) && lateDays > 0) return { state: "late", weekOf, daysLate: lateDays, missed };
 
     const state: CheckInState =
-        done.has(friday) ? "done"
-        : today === friday ? "due_today"
-        : daysBetween(today, friday) === 1 ? "due_soon"
+        done.has(weekOf) ? "done"
+        : today === weekOf ? "due_today"
+        : daysBetween(today, weekOf) === 1 ? "due_soon"
         : "not_due";
-    return { state, weekOf: friday, daysLate: 0, missed };
+    return { state, weekOf, daysLate: 0, missed };
 }

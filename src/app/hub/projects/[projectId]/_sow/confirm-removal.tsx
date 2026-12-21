@@ -9,7 +9,7 @@ import { errorText, type Result } from "./ui";
 
 // The typed confirm before removing a milestone or deliverable that has work
 // under it (tasks, files), which only happens on a reopened SOW. It lists what
-// the cascade deletes, and Delete only unlocks once "delete <title>" is typed.
+// the cascade deletes, and Delete unlocks once the confirmation is typed.
 // The remove sends the preview's token: if something changed under it since,
 // the server refuses and the list here refreshes for another look
 
@@ -24,7 +24,7 @@ export type RemovalPreview = {
 export type PreviewResult = { ok: true; res: RemovalPreview } | { ok: false; res: unknown };
 
 export type RemovalTarget = {
-    kind: "milestone" | "deliverable";
+    kind: "milestone" | "deliverable" | "task";
     title: string;
     preview: RemovalPreview;
     refresh: () => Promise<PreviewResult>;
@@ -49,7 +49,7 @@ function Body({ target, onClose }: { target: RemovalTarget; onClose: () => void 
     const [changed, setChanged] = useState(false);
     const [pending, startTransition] = useTransition();
 
-    const phrase = `delete ${target.title}`.trim();
+    const phrase = target.kind === "task" ? "delete task" : `delete ${target.title}`.trim();
     const matches = typed.trim() === phrase;
 
     function confirm() {
@@ -81,7 +81,7 @@ function Body({ target, onClose }: { target: RemovalTarget; onClose: () => void 
 
     return (
         <form
-            className="grid gap-5"
+            className="grid min-w-0 gap-5 wrap-anywhere"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (matches && !pending) confirm();
@@ -102,9 +102,9 @@ function Body({ target, onClose }: { target: RemovalTarget; onClose: () => void 
                 </p>
             )}
 
-            <div className="grid max-h-56 gap-3 overflow-y-auto rounded-xl bg-secondary px-3.5 py-3">
+            <div className="grid max-h-56 min-w-0 gap-3 overflow-y-auto rounded-xl bg-secondary px-3.5 py-3">
                 {groups.map((g) => (
-                    <div key={g.label}>
+                    <div key={g.label} className="min-w-0">
                         <p className="text-[12px] font-medium text-muted-foreground">
                             {g.names.length} {g.names.length === 1 ? g.label : `${g.label}s`}
                         </p>

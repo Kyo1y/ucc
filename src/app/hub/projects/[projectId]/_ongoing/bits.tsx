@@ -1,27 +1,30 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { CheckIcon, ChevronDownIcon, FileTextIcon, Link2Icon, MailIcon, PaperclipIcon, PhoneIcon, PlusIcon, PresentationIcon, SheetIcon, XIcon } from "lucide-react";
 import { Avatar } from "@/components/brand";
-import { cn } from "@/lib/utils";
-import { addDays, fmtShort } from "@/app/hub/projects/[projectId]/_sow/dates";
-import { TODAY, type FileKind, type MockFile, type Task } from "./data";
-import { isLate, personName, useMock, useTaskPlace } from "./store";
+import { cn, pageZoom } from "@/lib/utils";
+import { addDays, fmtShort } from "../_sow/dates";
+import type { FileKind, ProjectFile, Task } from "./data";
+import { useOngoing, useTaskPlace } from "./store";
 
 // a task's check: round. A deliverable's: square, so the two never read alike
 export function Check({ checked, onChange, label, square, disabled }: {
     checked: boolean; onChange: () => void; label: string; square?: boolean; disabled?: boolean;
 }) {
+    const { saving } = useOngoing();
     return (
         <button
             type="button"
             role="checkbox"
             aria-checked={checked}
             aria-label={label}
-            disabled={disabled}
+            disabled={disabled || saving}
             onClick={onChange}
             className={cn(
-                "flex size-[18px] shrink-0 items-center justify-center ring-1 transition disabled:opacity-40",
+                "flex size-[18px] shrink-0 items-center justify-center ring-1 transition",
+                disabled && "opacity-40",
                 square ? "rounded-[5px]" : "rounded-full",
                 checked ? (square ? "bg-success ring-success" : "bg-primary ring-primary") : "ring-black/20 hover:ring-primary/60",
             )}
@@ -33,7 +36,8 @@ export function Check({ checked, onChange, label, square, disabled }: {
 
 // "Today", "Tomorrow", "Dec 15"; red once it's late
 export function Due({ day, late, className }: { day: string | null; late?: boolean; className?: string }) {
-    const text = !day ? "No date" : day === TODAY ? "Today" : day === addDays(TODAY, 1) ? "Tomorrow" : fmtShort(day);
+    const { today } = useOngoing();
+    const text = !day ? "No date" : day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : fmtShort(day);
     return (
         <span className={cn("shrink-0 text-[12px] whitespace-nowrap tabular-nums", late ? "font-medium text-destructive" : day ? "text-muted-foreground" : "text-muted-foreground/50", className)}>
             {text}
@@ -43,6 +47,7 @@ export function Due({ day, late, className }: { day: string | null; late?: boole
 
 // overlapping faces; a dashed ring when nobody has it
 export function Assignees({ ids, size = 22 }: { ids: string[]; size?: number }) {
+    const { personName } = useOngoing();
     if (ids.length === 0) {
         return <span title="Unassigned" className="shrink-0 rounded-full border border-dashed border-black/25" style={{ width: size, height: size }} />;
     }
@@ -58,21 +63,23 @@ export function Assignees({ ids, size = 22 }: { ids: string[]; size?: number }) 
 // one line per task, wherever tasks are listed. A click opens the task:
 // in its panel, or where onOpen says (a dock card)
 export function TaskRow({ task, showPlace, onOpen }: { task: Task; showPlace?: boolean; onOpen?: (id: string) => void }) {
-    const { updateTask, setOpenTaskId, files } = useMock();
+    const { updateTask, openTask, files, isLate, canEditTask } = useOngoing();
     const place = useTaskPlace();
     const done = task.status === "completed";
     const cancelled = task.status === "cancelled";
     const fileCount = files.filter((f) => f.taskId === task.id).length;
 
     return (
-        <li className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-black/[0.03]">
-            <Check
-                checked={done}
-                disabled={cancelled}
-                label={`Mark "${task.title}" ${done ? "not done" : "done"}`}
-                onChange={() => updateTask(task.id, { status: done ? "ongoing" : "completed" })}
-            />
-            <button type="button" onClick={() => (onOpen ?? setOpenTaskId)(task.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <li className="relative isolate flex items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-black/[0.03]">
+            <div className="relative z-10 flex shrink-0">
+                <Check
+                    checked={done}
+                    disabled={cancelled || !canEditTask(task)}
+                    label={`Mark "${task.title}" ${done ? "not done" : "done"}`}
+                    onChange={() => updateTask(task.id, { status: done ? "ongoing" : "completed" })}
+                />
+            </div>
+            <button type="button" onClick={() => (onOpen ?? openTask)(task.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0 after:rounded-lg after:content-['']">
                 <span className="min-w-0 flex-1">
                     <span className={cn("block truncate text-[14px]", (done || cancelled) && "text-muted-foreground line-through decoration-black/25")}>
                         {task.title || <span className="text-muted-foreground">Untitled task</span>}
@@ -104,6 +111,7 @@ const KIND_ICON: Record<FileKind, { icon: typeof FileTextIcon; color: string }> 
     doc: { icon: FileTextIcon, color: "text-blue-600" },
     sheet: { icon: SheetIcon, color: "text-green-700" },
     slides: { icon: PresentationIcon, color: "text-amber-600" },
+    file: { icon: FileTextIcon, color: "text-muted-foreground" },
     link: { icon: Link2Icon, color: "text-muted-foreground" },
 };
 
@@ -112,88 +120,46 @@ export function FileIcon({ kind, className }: { kind: FileKind; className?: stri
     return <Icon className={cn("size-3.5 shrink-0", color, className)} />;
 }
 
-// a file as a small chip; it opens in Drive (here: a toast)
-export function FileChip({ file }: { file: MockFile }) {
-    const { notWired } = useMock();
+// a file as a small chip; it opens the saved URL in a new tab
+export function FileChip({ file }: { file: ProjectFile }) {
     return (
-        <button
-            type="button"
-            onClick={() => notWired(`Open "${file.name}" in Drive`)}
-            className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-secondary px-2 py-1 text-[13px] transition hover:bg-black/[0.07]"
-        >
+        <a href={file.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-secondary px-2 py-1 text-[13px] transition hover:bg-black/[0.07]">
             <FileIcon kind={file.kind} />
-            <span className="truncate">{file.name}</span>
-        </button>
+            <span className="min-w-0 truncate">{file.name}</span>
+        </a>
     );
 }
 
-export function AddFileChip({ label = "Add file" }: { label?: string }) {
-    const { notWired } = useMock();
+// All task creation uses the same dock, with the location from this list.
+export function AddTaskLine({ milestoneId = null, deliverableId = null }: Partial<Pick<Task, "milestoneId" | "deliverableId">>) {
+    const { canManage, saving, openNewTask } = useOngoing();
+    if (!canManage) return null;
     return (
         <button
             type="button"
-            onClick={() => notWired("Upload or paste a link")}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] text-muted-foreground ring-1 ring-black/[0.08] ring-inset transition hover:bg-secondary hover:text-foreground"
+            onClick={() => openNewTask({ milestoneId, deliverableId })}
+            disabled={saving}
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-[13px] text-muted-foreground transition hover:bg-black/[0.03] hover:text-foreground"
         >
-            <PlusIcon className="size-3.5" /> {label}
+            <PlusIcon className="size-[18px] p-0.5" /> Add task
         </button>
-    );
-}
-
-// "+ Add task" that turns into a line to type in. Enter adds and stays open
-// for the next one; Esc or leaving it empty closes it
-export function AddTaskLine({ onAdd, label = "Add task" }: { onAdd: (title: string) => void; label?: string }) {
-    const [open, setOpen] = useState(false);
-    const [text, setText] = useState("");
-    if (!open) {
-        return (
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-[13px] text-muted-foreground transition hover:bg-black/[0.03] hover:text-foreground"
-            >
-                <PlusIcon className="size-[18px] p-0.5" /> {label}
-            </button>
-        );
-    }
-    return (
-        <div className="flex items-center gap-3 px-2 py-1.5">
-            <span className="size-[18px] shrink-0 rounded-full ring-1 ring-black/15" />
-            <input
-                autoFocus
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter" && text.trim()) {
-                        onAdd(text.trim());
-                        setText("");
-                    }
-                    if (e.key === "Escape") {
-                        setText("");
-                        setOpen(false);
-                    }
-                }}
-                onBlur={() => !text.trim() && setOpen(false)}
-                placeholder="Task title, then Enter"
-                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground/60"
-            />
-        </div>
     );
 }
 
 // small segmented switch, the design's pill toggle. An option's `on` colors
 // it while it's picked (a task's Done in green); otherwise it's white
-export function Segmented<T extends string>({ value, onChange, options, className }: {
-    value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; on?: string }[]; className?: string;
+export function Segmented<T extends string>({ value, onChange, options, className, disabled }: {
+    value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; on?: string }[]; className?: string; disabled?: boolean;
 }) {
     return (
-        <div role="tablist" className={cn("inline-flex rounded-full bg-secondary p-1 text-[13px]", className)}>
+        <div role="tablist" className={cn("inline-flex max-w-full flex-wrap rounded-full bg-secondary p-1 text-[13px]", className)}>
             {options.map((o) => (
                 <button
                     key={o.value}
                     type="button"
                     role="tab"
                     aria-selected={value === o.value}
+                    disabled={disabled}
                     onClick={() => onChange(o.value)}
                     className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium text-muted-foreground transition",
@@ -207,49 +173,53 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
     );
 }
 
-// a panel from the right over the page; Esc is handled once for all of them (ongoing.tsx).
-// fromBottom: on phones it's a sheet from the bottom instead, like a dock card,
-// with a handle to swipe it down by. Every panel in the mock uses it
-export function Sheet({ open, onClose, label, wide, fromBottom, children }: {
-    open: boolean; onClose: () => void; label: string; wide?: boolean; fromBottom?: boolean; children: React.ReactNode;
-}) {
-    // let go far enough down: it drops the rest of the way, then closes
-    const swipe = useSwipeDown("[data-sheet-panel]", (panel) => {
-        panel.animate([{ transform: panel.style.transform }, { transform: "translateY(100%)" }], { duration: 150, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).onfinish = onClose;
-    });
-    if (!open) return null;
+// only show keyboard hints when a mouse or trackpad is available
+export function Kbd({ className, children }: { className?: string; children: React.ReactNode }) {
     return (
-        <div className="fixed inset-0 z-40" role="dialog" aria-modal aria-label={label}>
-            <div className="absolute inset-0 bg-black/15 animate-in fade-in" onClick={onClose} />
-            <div
-                data-sheet-panel
-                className={cn(
-                    "absolute flex w-full flex-col bg-card shadow-2xl animate-in duration-300",
-                    fromBottom
-                        ? // one side per class, so the sm ones plainly win over the phone ones
-                          "right-0 bottom-0 left-0 h-[90dvh] rounded-tl-3xl rounded-tr-3xl max-sm:slide-in-from-bottom-16 sm:top-0 sm:left-auto sm:h-auto sm:rounded-tr-none sm:rounded-bl-3xl sm:slide-in-from-right-8"
-                        : "inset-y-0 right-0 slide-in-from-right-8 sm:rounded-l-3xl",
-                    wide ? "max-w-xl" : "max-w-lg",
-                    fromBottom && "max-sm:max-w-none",
-                )}
-            >
-                {/* the strip to drag by: phones with a touch screen. Clear of the close button */}
-                {fromBottom && (
+        <kbd className={cn("hidden rounded-md bg-card px-1.5 py-px font-sans text-[10px] font-medium text-muted-foreground ring-1 ring-black/10 any-pointer-fine:inline", className)}>
+            {children}
+        </kbd>
+    );
+}
+
+// a panel from the right over the page, kept mounted during its exit animation.
+// On phones it opens from the bottom with a handle to swipe it closed.
+export function Sheet({ open, onClose, label, tabCloses, children }: {
+    open: boolean; onClose: () => void; label: string; tabCloses?: boolean; children: React.ReactNode;
+}) {
+    const swipe = useSwipeDown("[data-sheet-panel]", onClose);
+    return (
+        <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Backdrop className="fixed inset-0 z-40 bg-black/15 duration-250 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards" />
+                <DialogPrimitive.Popup
+                    data-sheet-panel
+                    data-slot="dialog-content"
+                    aria-label={label}
+                    onKeyDownCapture={(e) => {
+                        if (!tabCloses || e.key !== "Tab" || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onClose();
+                    }}
+                    className="fixed right-0 bottom-0 left-0 z-40 flex h-[90dvh] min-w-0 w-full flex-col wrap-anywhere rounded-t-3xl bg-card shadow-2xl duration-250 ease-out outline-none data-open:animate-in data-closed:animate-out data-closed:ease-in data-closed:fill-mode-forwards max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom sm:top-0 sm:left-auto sm:h-auto sm:max-w-lg sm:rounded-tr-none sm:rounded-bl-3xl sm:data-open:slide-in-from-right sm:data-closed:slide-out-to-right"
+                >
                     <div {...swipe} className="absolute inset-x-16 top-0 z-10 hidden h-6 touch-none items-start justify-center pt-2 max-sm:pointer-coarse:flex">
                         <span aria-hidden className="h-1 w-9 rounded-full bg-black/15" />
                     </div>
-                )}
-                <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close"
-                    className="absolute top-4 right-4 z-10 rounded-full bg-secondary p-2 transition hover:bg-black/10"
-                >
-                    <XIcon className="size-4" />
-                </button>
-                {children}
-            </div>
-        </div>
+                    <DialogPrimitive.Close
+                        aria-label="Close"
+                        aria-keyshortcuts={tabCloses ? "Escape Tab" : "Escape"}
+                        title={tabCloses ? "Close (Esc or Tab)" : "Close (Esc)"}
+                        className={cn("absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-secondary p-2 transition hover:bg-black/10", tabCloses && "any-pointer-fine:pl-1.5")}
+                    >
+                        {tabCloses && <Kbd>Esc <span className="text-muted-foreground/50">|</span> Tab</Kbd>}
+                        <XIcon className="size-4" />
+                    </DialogPrimitive.Close>
+                    {children}
+                </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
     );
 }
 
@@ -281,7 +251,7 @@ export function useSwipeDown(panel: string, onClose: (panel: HTMLElement) => voi
             const d = drag.current;
             const el = panelOf(e);
             if (!d || d.id !== e.pointerId || !el) return;
-            const dy = Math.max(0, e.clientY - d.y);
+            const dy = Math.max(0, (e.clientY - d.y) / pageZoom());
             if (!d.on && dy > 6) {
                 d.on = true;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -330,17 +300,17 @@ export function ShowDone({ count, open, onToggle }: { count: number; open: boole
 }
 
 // a contact's name with mail and call buttons
-export function Contact({ name, email, phone }: { name: string; email?: string; phone?: string }) {
+export function Contact({ name, email, phone }: { name: string | null; email?: string | null; phone?: string | null }) {
     return (
         <div className="mt-2 flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">{name}</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{name ?? "Contact"}</span>
             {email && (
-                <a href={`mailto:${email}`} title={email} aria-label={`Email ${name}`} className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
+                <a href={`mailto:${email}`} title={email} aria-label={`Email ${name ?? "contact"}`} className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
                     <MailIcon className="size-3.5" />
                 </a>
             )}
             {phone && (
-                <a href={`tel:${phone}`} title={phone} aria-label={`Call ${name}`} className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
+                <a href={`tel:${phone}`} title={phone} aria-label={`Call ${name ?? "contact"}`} className="rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
                     <PhoneIcon className="size-3.5" />
                 </a>
             )}

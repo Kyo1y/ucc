@@ -3,14 +3,17 @@
 import { useState } from "react";
 import { Pill } from "@/components/brand";
 import { cn } from "@/lib/utils";
-import { compactRange, fmtShort } from "@/app/hub/projects/[projectId]/_sow/dates";
+import { compactRange, fmtShort } from "../_sow/dates";
 import type { Deliverable } from "./data";
-import { isBehind, isCurrent, useMock } from "./store";
-import { AddFileChip, AddTaskLine, Check, FileChip, SheetLabel, ShowDone, TaskRow, sortTasks } from "./bits";
+import { useOngoing } from "./store";
+import { nyDay } from "@/domain/checkIns";
+import { AddFile } from "./file-add";
+import { AddTaskLine, Check, FileChip, SheetLabel, ShowDone, TaskRow, sortTasks } from "./bits";
 
 // the deliverable's one status, in words
 export function DeliverableStatus({ d }: { d: Deliverable }) {
-    if (d.completedAt) return <Pill tone="success">Delivered {fmtShort(d.completedAt)}</Pill>;
+    const { isBehind, isCurrent } = useOngoing();
+    if (d.completedAt) return <Pill tone="success">Delivered {fmtShort(nyDay(d.completedAt))}</Pill>;
     if (isBehind(d)) return <Pill tone="warning">Was due {fmtShort(d.end)}</Pill>;
     if (isCurrent(d)) return <Pill tone="accent">Due {fmtShort(d.end)}</Pill>;
     return <Pill>Starts {fmtShort(d.start)}</Pill>;
@@ -19,7 +22,7 @@ export function DeliverableStatus({ d }: { d: Deliverable }) {
 // One deliverable, shown in its milestone's card in the dock (dock.tsx):
 // whether it's delivered, its tasks, its files. A task opens in the same card
 export function DeliverableBody({ d, onOpenTask }: { d: Deliverable; onOpenTask: (id: string) => void }) {
-    const { tasks, files, toggleDeliverable, addTask } = useMock();
+    const { project, tasks, files, toggleDeliverable, canManage, canUpload } = useOngoing();
     const mine = sortTasks(tasks.filter((t) => t.deliverableId === d.id));
     const open = mine.filter((t) => t.status === "ongoing");
     const finished = mine.filter((t) => t.status !== "ongoing");
@@ -29,17 +32,17 @@ export function DeliverableBody({ d, onOpenTask }: { d: Deliverable; onOpenTask:
     const [showDone, setShowDone] = useState(delivered || open.length === 0);
 
     return (
-        <div className="flex-1 overflow-y-auto px-6 pt-2 pb-8">
+        <div className="min-w-0 flex-1 overflow-y-auto wrap-anywhere px-6 pt-2 pb-8">
             <h2 className="text-[22px] leading-tight font-semibold tracking-tight">{d.title}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                 <DeliverableStatus d={d} />
                 <span className="tabular-nums">{compactRange(d.start, d.end)}</span>
             </div>
-            {d.description && <p className="mt-4 text-[14px] leading-relaxed text-foreground/80">{d.description}</p>}
+            {d.description && <p className="mt-4 whitespace-pre-wrap wrap-anywhere text-[14px] leading-relaxed text-foreground/80">{d.description}</p>}
 
             {/* PM / e-board: marks the SOW deliverable delivered */}
             <label className={cn("mt-5 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] ring-1 ring-black/[0.07] transition hover:bg-secondary/60", delivered && "bg-success/5 ring-success/20")}>
-                <Check square checked={delivered} label={delivered ? "Mark not delivered" : "Mark delivered"} onChange={() => toggleDeliverable(d.id)} />
+                <Check square checked={delivered} label={delivered ? "Mark not delivered" : "Mark delivered"} disabled={!canManage} onChange={() => toggleDeliverable(d)} />
                 {delivered ? "Delivered to the client" : "Mark as delivered to the client"}
             </label>
 
@@ -50,14 +53,13 @@ export function DeliverableBody({ d, onOpenTask }: { d: Deliverable; onOpenTask:
             </ul>
             <div className="-mx-2">
                 <ShowDone count={finished.length} open={showDone} onToggle={() => setShowDone((v) => !v)} />
-                {/* a task added here opens right away, to fill in */}
-                <AddTaskLine onAdd={(title) => onOpenTask(addTask({ title, milestoneId: d.milestoneId, deliverableId: d.id }))} />
+                <AddTaskLine milestoneId={d.milestoneId} deliverableId={d.id} />
             </div>
 
             <SheetLabel className="mt-7">Files</SheetLabel>
             <div className="flex flex-wrap items-center gap-1.5">
                 {ownFiles.map((f) => <FileChip key={f.id} file={f} />)}
-                <AddFileChip label={ownFiles.length ? "Add" : "Add file"} />
+                {canUpload && <AddFile target={{ projectId: project.id, scope: "deliverable", milestoneId: d.milestoneId, deliverableId: d.id }} label={ownFiles.length ? "Add" : "Add file"} />}
             </div>
         </div>
     );

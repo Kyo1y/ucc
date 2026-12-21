@@ -619,7 +619,7 @@ function MilestoneRow({ milestone: m, number, isFinal, handle, onAddDeliverable,
                                 className="text-[15px] leading-6 font-semibold tracking-[-0.01em]"
                             />
                         ) : (
-                            <h3 className="min-w-0 flex-1 text-[15px] leading-6 font-semibold tracking-[-0.01em]">{m.title}</h3>
+                            <h3 className="min-w-0 flex-1 wrap-anywhere text-[15px] leading-6 font-semibold tracking-[-0.01em]">{m.title}</h3>
                         )}
                         {isFinal && <span className="mt-[3px] shrink-0 rounded-full bg-gold/10 px-2 py-px text-[11px] font-medium text-gold">Final</span>}
                         <SaveDot state={saveState} className="leading-6" />
@@ -649,7 +649,7 @@ function MilestoneRow({ milestone: m, number, isFinal, handle, onAddDeliverable,
                             className="mt-0.5 block w-full text-[13.5px] leading-5 text-foreground/65 placeholder:text-warning/75"
                         />
                     ) : (
-                        m.description && <p className="mt-0.5 text-[13.5px] leading-5 whitespace-pre-line text-foreground/65">{m.description}</p>
+                        m.description && <p className="mt-0.5 whitespace-pre-line wrap-anywhere text-[13.5px] leading-5 text-foreground/65">{m.description}</p>
                     )}
                 </div>
             </div>
@@ -742,7 +742,7 @@ function DeliverableRow({ deliverable: d, isFinal, prevEnd, onRemove, onShift, p
                                 className="text-[14px] leading-6 font-medium"
                             />
                         ) : (
-                            <p className="min-w-0 flex-1 text-[14px] leading-6 font-medium">{d.title}</p>
+                            <p className="min-w-0 flex-1 wrap-anywhere text-[14px] leading-6 font-medium">{d.title}</p>
                         )}
                         <SaveDot state={saveState} className="leading-6" />
                         {canEdit && (
@@ -767,7 +767,7 @@ function DeliverableRow({ deliverable: d, isFinal, prevEnd, onRemove, onShift, p
                             className="block w-full text-[13px] leading-5 text-muted-foreground placeholder:text-warning/70"
                         />
                     ) : (
-                        d.description && <p className="text-[13px] leading-5 whitespace-pre-line text-muted-foreground">{d.description}</p>
+                        d.description && <p className="whitespace-pre-line wrap-anywhere text-[13px] leading-5 text-muted-foreground">{d.description}</p>
                     )}
                 </div>
             </div>

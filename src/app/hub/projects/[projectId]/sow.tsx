@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
-import { authorize } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import { authorize, getCurrentMember } from "@/lib/auth";
 import { listActiveClients } from "@/lib/clients";
 import { listMembers } from "@/lib/members";
 import { listProjectFiles } from "@/lib/files";
@@ -7,10 +7,11 @@ import { listProjectMembers } from "@/lib/projects";
 import { getProjectSow, listProjectDeliverables, listProjectMilestones } from "@/lib/sow";
 import { SowEditor } from "./sow-editor";
 
-type Props = { projectId: string; projectName: string; clientId: string };
+type Props = { projectId: string; projectName: string; clientId: string; started?: boolean };
 
 // loads everything the SOW shows; the editor is read-only for anyone who can't edit
-export async function Sow({ projectId, projectName, clientId }: Props) {
+export async function Sow({ projectId, projectName, clientId, started = false }: Props) {
+    if (started && !(await getCurrentMember())) redirect("/login");
     const [canEdit, isEboard, sow, milestones, deliverables, clients, team, members, files] = await Promise.all([
         authorize("project:sow", projectId),
         authorize("project:create"),
@@ -28,11 +29,12 @@ export async function Sow({ projectId, projectName, clientId }: Props) {
     return (
         <SowEditor
             projectName={projectName}
+            started={started}
             // once ready, the SOW is frozen for everyone
-            canEdit={canEdit && sow.status === "draft"}
+            canEdit={!started && canEdit && sow.status === "draft"}
             isEboard={isEboard}
             // the PM or e-board uploads the signed copy, after the SOW is frozen
-            canSign={canEdit}
+            canSign={!started && canEdit}
             sow={sow}
             milestones={milestones}
             deliverables={deliverables}

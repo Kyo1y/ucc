@@ -1,14 +1,16 @@
 import { listActiveProjects } from "@/lib/projects"
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageContainer } from "@/components/hub/ui";
-import { SowSkeleton } from "./skeleton";
+import { Ongoing } from "./ongoing";
+import { OngoingSkeleton, SowSkeleton } from "./skeleton";
 import { Sow } from "./sow";
 
 export default async function ProjectPage({
-  params
+  params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
     const [{ projectId }, allProjects] = await Promise.all([params, listActiveProjects()])
     const project = allProjects.find((p) => p.id === projectId);
@@ -16,9 +18,9 @@ export default async function ProjectPage({
 
     if (project.status === "ongoing") {
         return (
-            <PageContainer>
-                <h1>ongoing view</h1>
-            </PageContainer>
+            <Suspense fallback={<OngoingSkeleton />}>
+                <Ongoing project={project} searchParams={searchParams} />
+            </Suspense>
         );
     };
     // the SOW runs edge to edge; its header (back link, name) is part of the editor

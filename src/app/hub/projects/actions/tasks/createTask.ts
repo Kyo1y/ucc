@@ -13,6 +13,7 @@ const zCreateTask = z.object({
     deadline: z.iso.date("Invalid deadline").transform((s) => new Date(s)).nullable().optional(),
     milestoneId: z.uuid().nullable().optional(),
     deliverableId: z.uuid().nullable().optional(),
+    assignees: z.array(z.uuid()).default([]),
 });
 
 type CreateTaskInput = z.input<typeof zCreateTask>;
@@ -28,6 +29,7 @@ export type CreateTaskResult =
             | "deliverable_needs_milestone"
             | "deliverable_not_found"
             | "milestone_not_found"
+            | "member_not_in_project"
             | FieldErrors;
       };
 
@@ -41,12 +43,20 @@ export async function createTaskAction(input: CreateTaskInput): Promise<CreateTa
         return { ok: false, res: "unauthorized" };
     }
 
+    const { projectId, assignees } = parsed.data;
+    if (assignees.length && !(await authorize("project:assign-task", projectId))) {
+        return { ok: false, res: "unauthorized" };
+    }
     const created = await createTask(parsed.data);
     if (!created.ok) {
         return { ok: false, res: created.res };
     }
 
-    updateTag(`project:${parsed.data.projectId}:tasks`);
+    updateTag(`project:${projectId}:tasks`);
+    if (assignees.length) {
+        updateTag(`project:${projectId}:task-assignments`);
+        for (const memberId of new Set(assignees)) updateTag(`member:${memberId}:task-assignments`);
+    }
 
     return { ok: true, res: created.res };
 }

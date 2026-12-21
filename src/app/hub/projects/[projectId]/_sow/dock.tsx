@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon, CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { cn, pageZoom } from "@/lib/utils";
 import { useSow } from "./context";
 import type { Check } from "./checks";
 import { jumpTo } from "./jump";
@@ -23,8 +23,9 @@ const MARGIN = 12; // closest it gets to an edge
 
 // the area it may sit in: the page, right of the sidebar
 function area() {
-    const left = document.querySelector("main")?.getBoundingClientRect().left ?? 0;
-    return { left, right: window.innerWidth, bottom: window.innerHeight };
+    const zoom = pageZoom();
+    const left = (document.querySelector("main")?.getBoundingClientRect().left ?? 0) / zoom;
+    return { left, right: window.innerWidth / zoom, bottom: window.innerHeight / zoom };
 }
 function place(x: number, y: number): Spot {
     const a = area();
@@ -128,19 +129,23 @@ export function Dock({ open, onOpenChange, hidden, onHiddenChange }: DockProps) 
                             // a field had the cursor: this click only takes it out
                             swallow.current = !!document.activeElement?.closest("[data-hints]");
                             const r = e.currentTarget.getBoundingClientRect();
-                            drag.current = { dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2), sx: e.clientX, sy: e.clientY, moved: false };
+                            const zoom = pageZoom();
+                            drag.current = { dx: (e.clientX - (r.left + r.width / 2)) / zoom, dy: (e.clientY - (r.top + r.height / 2)) / zoom, sx: e.clientX / zoom, sy: e.clientY / zoom, moved: false };
                             e.currentTarget.setPointerCapture(e.pointerId);
                         }}
                         onPointerMove={(e) => {
                             const d = drag.current;
                             if (!d) return;
+                            const zoom = pageZoom();
+                            const x = e.clientX / zoom;
+                            const y = e.clientY / zoom;
                             // a few pixels of wobble is still a click
-                            if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+                            if (!d.moved && Math.hypot(x - d.sx, y - d.sy) < 4) return;
                             if (!d.moved) {
                                 d.moved = true;
                                 setOpen(false);
                             }
-                            setSpot(place(e.clientX - d.dx, e.clientY - d.dy));
+                            setSpot(place(x - d.dx, y - d.dy));
                         }}
                         onPointerUp={() => {
                             if (drag.current?.moved) swallow.current = true;
@@ -236,7 +241,7 @@ function Checklist({ checks, pending, onJump, onMarkReady }: { checks: Check[]; 
                     {left.length ? "Click one to go straight to it." : "Everything the paper SOW asks for is filled in."}
                 </p>
             </div>
-            <div className="max-h-[50vh] overflow-y-auto p-1.5">
+            <div className="max-h-[calc(50vh/var(--hub-scale))] overflow-y-auto p-1.5">
                 {GROUPS.map((g) => {
                     const missing = left.filter((c) => c.group === g);
                     return (

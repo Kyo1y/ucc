@@ -10,6 +10,7 @@ import type { tasks } from "@/db/schema";
 const zDeleteTask = z.object({
     projectId: z.uuid(),
     taskNo: z.uuid(),
+    token: z.string().optional(),
 });
 
 type DeleteTaskInput = z.input<typeof zDeleteTask>;
@@ -17,7 +18,7 @@ type FieldErrors = Partial<Record<keyof DeleteTaskInput, string[]>>;
 
 export type DeleteTaskResult =
     | { ok: true; res: typeof tasks.$inferSelect }
-    | { ok: false; res: "unauthorized" | "task_not_found" | FieldErrors };
+    | { ok: false; res: "unauthorized" | "task_not_found" | "confirm_required" | "impact_changed" | FieldErrors };
 
 export async function deleteTaskAction(input: DeleteTaskInput): Promise<DeleteTaskResult> {
     const parsed = zDeleteTask.safeParse(input);

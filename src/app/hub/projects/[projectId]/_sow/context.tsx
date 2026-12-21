@@ -19,6 +19,7 @@ export type SignedFile = Awaited<ReturnType<typeof listProjectFiles>>[number];
 // what the server loads for the SOW page (see sow.tsx)
 export type SowData = {
     projectName: string;
+    started?: boolean;
     sow: SowRecord;
     milestones: Milestone[];
     deliverables: Deliverable[];

@@ -61,7 +61,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/hub/projects/[proje
         headers: {
             "Content-Type": "application/pdf",
             // inline: the browser shows it in the tab; its download button uses the filename
-            "Content-Disposition": `inline; filename*=UTF-8''${filename}`,
+            "Content-Disposition": `attachment; filename*=UTF-8''${filename}`,
         },
     });
 }

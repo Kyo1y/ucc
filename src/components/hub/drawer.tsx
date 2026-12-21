@@ -68,7 +68,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
                 className={cn(
                     // below lg: fixed over the page, slid out of view (and out of the tab order) while closed.
                     // lg up: in the page's row, always there
-                    "fixed inset-y-0 left-0 z-50 flex h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-4 transition-[translate,visibility] duration-300 ease-out",
+                    "fixed inset-y-0 left-0 z-50 flex h-(--hub-viewport-height) w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-3 py-4 transition-[translate,visibility] duration-300 ease-out",
                     "lg:sticky lg:top-0 lg:z-auto lg:translate-x-0",
                     open ? "translate-x-0 shadow-2xl lg:shadow-none" : "-translate-x-full max-lg:invisible",
                 )}

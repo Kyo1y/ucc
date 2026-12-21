@@ -30,7 +30,7 @@ export function SowEditor(data: SowData) {
 }
 
 function Editor() {
-    const { ready, canEdit } = useSow();
+    const { ready, canEdit, started } = useSow();
     useEscapeLeavesPickers();
     // the dock's checklist and whether the dock is hidden live here, so the
     // Mark ready step can open the checklist too
@@ -50,8 +50,8 @@ function Editor() {
                 tall so it never ends in empty page. data-ready: once the SOW is
                 marked ready every block but "What happens next" darkens */}
             <div
-                data-ready={ready || undefined}
-                className="group/sow reveal grid min-h-dvh gap-px overflow-clip bg-black/[0.06] lg:grid-cols-[minmax(0,1fr)_18.5rem]"
+                data-ready={(ready && !started) || undefined}
+                className="group/sow reveal grid min-h-(--hub-viewport-height) gap-px overflow-clip bg-black/[0.06] lg:grid-cols-[minmax(0,1fr)_18.5rem]"
             >
                 <div className="grid min-w-0 gap-px md:grid-cols-2">
                     <Header className="md:col-span-2" />
@@ -80,7 +80,7 @@ function Editor() {
                     in view. Scrolling is only a fallback for very short windows */}
                 {wide && (
                     <aside aria-label="People" className={cn("min-w-0 bg-card", DIM_WHEN_READY)}>
-                        <div className="sticky top-0 h-dvh overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+                        <div className="sticky top-0 h-(--hub-viewport-height) overflow-y-auto overscroll-contain [scrollbar-width:thin]">
                             <People />
                         </div>
                     </aside>
@@ -88,7 +88,7 @@ function Editor() {
             </div>
             {!wide && <PeopleDrawer />}
             {/* nothing to track for someone who can only read a draft */}
-            {(canEdit || ready) && (
+            {!started && (canEdit || ready) && (
                 <Dock open={listOpen} onOpenChange={setListOpen} hidden={dockHidden} onHiddenChange={setDockHidden} />
             )}
         </>
@@ -96,7 +96,7 @@ function Editor() {
 }
 
 function Header({ className }: { className?: string }) {
-    const { projectName, client, team, sow, deliverables, ready } = useSow();
+    const { projectName, projectId, client, team, sow, deliverables, ready, started } = useSow();
     const pm = team.find((t) => t.projectRole === "manager");
     const start = deliverables.map((d) => dayOf(d.startDate)).sort()[0];
     const end = deliverables.map((d) => dayOf(d.endDate)).sort().at(-1);
@@ -107,8 +107,8 @@ function Header({ className }: { className?: string }) {
             {/* the title keeps at least ~20rem; the stats wrap under it before squeezing it */}
             <div className="min-w-0 flex-1 basis-[20rem]">
                 <div className="mb-1.5 flex items-center gap-2 text-[12px]">
-                    <Link href="/hub/projects" className="-ml-1 inline-flex items-center gap-0.5 text-muted-foreground transition hover:text-foreground">
-                        <ChevronLeftIcon className="size-3.5" /> Projects
+                    <Link href={started ? `/hub/projects/${projectId}` : "/hub/projects"} className="-ml-1 inline-flex items-center gap-0.5 text-muted-foreground transition hover:text-foreground">
+                        <ChevronLeftIcon className="size-3.5" /> {started ? "Project" : "Projects"}
                     </Link>
                     <span aria-hidden className="text-black/15">/</span>
                     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium", ready ? "bg-accent text-primary" : "bg-secondary text-muted-foreground")}>
@@ -117,8 +117,8 @@ function Header({ className }: { className?: string }) {
                     </span>
                     <span className="text-muted-foreground">Statement of work</span>
                 </div>
-                <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">{projectName}</h1>
-                <p className="mt-1 text-[14px] text-muted-foreground">
+                <h1 className="wrap-anywhere text-[28px] leading-tight font-semibold tracking-[-0.03em]">{projectName}</h1>
+                <p className="mt-1 wrap-anywhere text-[14px] text-muted-foreground">
                     {client ? <>For <span className="text-foreground/80">{client.name}</span></> : "Client archived"}
                     {pm && <> · led by <span className="text-foreground/80">{pm.name}</span></>}
                 </p>

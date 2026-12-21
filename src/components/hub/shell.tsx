@@ -11,7 +11,7 @@ import { DrawerProvider, MenuButton, Sidebar } from "./drawer";
 export function HubShell({ children }: { children: React.ReactNode }) {
     return (
         <DrawerProvider>
-            <div className="flex min-h-dvh bg-background">
+            <div className="flex min-h-(--hub-viewport-height) bg-background">
                 {/* the sidebar from lg up; below that, a drawer the top bar's ☰ opens */}
                 <Sidebar>
                     <span className="flex items-center gap-2 px-2 text-[15px] font-semibold tracking-tight">

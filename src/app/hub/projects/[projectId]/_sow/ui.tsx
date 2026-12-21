@@ -46,6 +46,18 @@ export function errorText(res: unknown) {
         sow_already_signed: "A signed SOW is already attached.",
         file_already_exists: "This file is already attached.",
         signed_sow_missing: "Upload the signed SOW first.",
+        task_not_found: "That task no longer exists.",
+        already_assigned: "That person is already assigned.",
+        not_assigned: "That person is no longer assigned.",
+        member_not_in_project: "That person is no longer on this project.",
+        deliverable_needs_milestone: "Choose a milestone for the deliverable.",
+        project_not_ongoing: "This project is no longer ongoing.",
+        check_in_exists: "This week's check-in has already been sent.",
+        check_in_not_found: "That check-in no longer exists.",
+        client_contact_in_future: "Last client contact can't be in the future.",
+        nothing_to_update: "There's nothing to save.",
+        invalid_project_file: "That upload couldn't be verified in this project's folder.",
+        project_confirmation_required: "Type the confirmation exactly as shown.",
     };
     return (typeof res === "string" && MESSAGES[res]) || "Something went wrong.";
 }
@@ -64,7 +76,13 @@ export function useSave() {
         return new Promise<boolean>((resolve) => {
             startTransition(async () => {
                 opts.optimistic?.();
-                const r = await action();
+                let r: R;
+                try {
+                    r = await action();
+                } catch {
+                    toast.error("Something went wrong. Try again.");
+                    return resolve(false);
+                }
                 if (!r.ok) {
                     toast.error(errorText(r.res));
                     return resolve(false);
@@ -97,6 +115,9 @@ export function removeWithUndo({ message, hide, restore, remove }: { message: st
             if (r.ok) return;
             restore();
             toast.error(errorText(r.res));
+        }).catch(() => {
+            restore();
+            toast.error("Something went wrong. Try again.");
         });
     }
     toast(message, {

@@ -53,6 +53,8 @@
 
 /* Apple-like neutrals with Union garnet as the single accent. */
 :root {
+  --hub-scale: 1;
+  --hub-viewport-height: calc(100dvh / var(--hub-scale));
   --background: #fbfbfd;
   --foreground: #1d1d1f;
   --card: #ffffff;
@@ -88,6 +90,18 @@
   --sidebar-accent-foreground: #1d1d1f;
   --sidebar-border: rgba(0, 0, 0, 0.06);
   --sidebar-ring: rgba(125, 27, 50, 0.35);
+}
+
+/* At 125%, 80rem of viewport width still leaves the Hub's lg layout room. */
+@media (min-width: 80rem) {
+  html:has(#hub-sidebar) {
+    --hub-scale: 1.25;
+    zoom: var(--hub-scale);
+  }
+  /* Anchored popovers position against the scaled body. */
+  html:has(#hub-sidebar) body {
+    position: relative;
+  }
 }
 
 @layer base {
@@ -133,6 +147,10 @@
   .field {
     @apply h-11 w-full rounded-xl bg-secondary px-3.5 text-[15px] ring-1 ring-transparent transition outline-none placeholder:text-muted-foreground/70 focus:bg-white focus:ring-ring;
   }
+  /* Textareas use their rows and padding to determine height. */
+  textarea.field {
+    @apply h-auto;
+  }
   .reveal {
     animation: reveal 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
@@ -150,6 +168,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Textareas use their rows and padding to determine height. */
+  textarea.field {
+    @apply h-auto;
+  }
   .reveal {
     animation: none;
   }

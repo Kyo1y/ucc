@@ -1,13 +1,14 @@
 import { db } from "@/db";
 import { projects, sow } from "../../schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { WriteRes } from "../types/writeRes";
 
 type UpdateProjectInput = Pick<typeof projects.$inferSelect, "id">
-    & Partial<Pick<typeof projects.$inferInsert, "name" | "description" | "status" | "driveFolderId">>;
+    & Partial<Pick<typeof projects.$inferInsert, "name" | "description" | "status" | "driveFolderId">>
+    & { expectedStatus?: typeof projects.$inferSelect.status };
 
 export async function updateProject(input: UpdateProjectInput): Promise<WriteRes> {
-    const { id, ...fields } = input;
+    const { id, expectedStatus, ...fields } = input;
     // drizzle throws on an empty set()
     if (Object.values(fields).every((v) => v === undefined))
         return {
@@ -41,7 +42,7 @@ export async function updateProject(input: UpdateProjectInput): Promise<WriteRes
                 };
         }
 
-        const [project] = await tx.update(projects).set(fields).where(eq(projects.id, id)).returning();
+        const [project] = await tx.update(projects).set(fields).where(and(eq(projects.id, id), expectedStatus ? eq(projects.status, expectedStatus) : undefined)).returning();
         // if project doesn't exist
         if (!project)
             return {

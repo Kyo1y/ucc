@@ -22,7 +22,7 @@ function CellSkeleton({ lines, className }: { lines: number; className?: string 
 export function SowSkeleton() {
     return (
         // same grid as the editor: hairlines between cells, people on the right on wide screens
-        <div role="status" className="grid min-h-dvh animate-pulse gap-px bg-black/[0.06] lg:grid-cols-[minmax(0,1fr)_18.5rem]">
+        <div role="status" className="grid min-h-(--hub-viewport-height) animate-pulse gap-px bg-black/[0.06] lg:grid-cols-[minmax(0,1fr)_18.5rem]">
             <span className="sr-only">Loading SOW…</span>
             <div aria-hidden className="grid gap-px md:grid-cols-2">
                 <div className="bg-card p-5 md:col-span-2">
@@ -40,6 +40,28 @@ export function SowSkeleton() {
                 <CellSkeleton lines={3} />
                 <CellSkeleton lines={5} />
                 <CellSkeleton lines={4} />
+            </div>
+        </div>
+    );
+}
+
+export function OngoingSkeleton() {
+    return (
+        <div role="status" className="min-h-(--hub-viewport-height) animate-pulse space-y-px bg-black/[0.06]">
+            <span className="sr-only">Loading project…</span>
+            <div className="bg-card p-5">
+                <div className={`mb-3 h-3 w-24 ${BAR}`} />
+                <div className={`h-8 w-72 max-w-full ${BAR}`} />
+                <div className={`mt-3 h-4 w-40 ${BAR}`} />
+            </div>
+            <div className="min-h-[calc(70dvh/var(--hub-scale))] bg-card p-5">
+                <div className={`mb-8 h-9 w-80 max-w-full rounded-full ${BAR}`} />
+                {[45, 70, 35, 60].map((width) => (
+                    <div key={width} className="mb-6">
+                        <div className={`mb-2 h-3 w-24 ${BAR}`} />
+                        <div className={`h-6 rounded-full ${BAR}`} style={{ width: `${width}%` }} />
+                    </div>
+                ))}
             </div>
         </div>
     );

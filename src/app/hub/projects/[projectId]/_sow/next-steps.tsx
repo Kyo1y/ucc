@@ -17,13 +17,13 @@ import { errorText } from "./ui";
 // where the SOW is in its life, so "Mark ready" isn't a surprise, and the
 // buttons for each step once it's that step's turn
 export function NextSteps({ onShowChecklist }: { onShowChecklist: () => void }) {
-    const { checks, ready, canEdit, canSign, signedFile } = useSow();
+    const { checks, ready, canEdit, canSign, signedFile, started } = useSow();
     const left = checks.filter((c) => !c.done).length;
     const steps = [
         { title: "Fill in the SOW", detail: ready || !left ? "Everything's in" : `${left} ${left === 1 ? "thing" : "things"} left`, done: ready || left === 0 },
         { title: "Mark ready", detail: "Locks the SOW for signing", done: ready },
         { title: "Upload the signed copy", detail: "PDF signed by the PM and the client", done: !!signedFile },
-        { title: "Start the project", detail: "The project moves to ongoing", done: false },
+        { title: "Start the project", detail: started ? "The project is ongoing" : "The project moves to ongoing", done: !!started },
     ];
     const current = steps.findIndex((s) => !s.done);
 
@@ -149,7 +149,7 @@ export function ReadyConfirm({ cancel, onCancel, onConfirm }: { cancel: string; 
 function SowPdfLink() {
     const { projectId } = useSow();
     return (
-        <a href={`/hub/projects/${projectId}/sow/pdf`} target="_blank" rel="noreferrer" className={cn(STEP_BUTTON, QUIET, "text-foreground")}>
+        <a href={`/hub/projects/${projectId}/sow/pdf`} className={cn(STEP_BUTTON, QUIET, "text-foreground")}>
             <FileDownIcon className="size-3.5 shrink-0" />
             SOW PDF
         </a>
