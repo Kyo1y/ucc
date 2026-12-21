@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { toast } from "sonner";
 import { PlusIcon } from "lucide-react";
 import { FIELD, PrimaryButton } from "@/components/hub/ui";
 import {
@@ -10,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createProjectAction } from "./actions/projects/createProject";
+import { createProjectAction, type CreateProjectState } from "./actions/projects/createProject";
 
 const MESSAGES = {
     unauthorized: "Only e-board members can create projects.",
@@ -22,8 +23,9 @@ const LABEL = "text-[13px] font-medium text-muted-foreground";
 type Props = { clients: { id: string; name: string }[] };
 
 export function CreateProjectDialog({ clients }: Props) {
+    const [open, setOpen] = useState(false);
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger render={<PrimaryButton />}>
                 <PlusIcon className="size-4" /> New project
             </DialogTrigger>
@@ -32,16 +34,24 @@ export function CreateProjectDialog({ clients }: Props) {
                     <DialogTitle className="text-[22px] font-semibold tracking-tight">New project</DialogTitle>
                     <DialogDescription className="text-[14px]">New projects start as open, with an empty SOW draft.</DialogDescription>
                 </DialogHeader>
-                <CreateProjectForm clients={clients} />
+                <CreateProjectForm clients={clients} onCreated={() => setOpen(false)} />
             </DialogContent>
         </Dialog>
     );
 }
 
 // lives inside DialogContent, which unmounts when the dialog closes,
-// so each opening starts with fresh action state
-function CreateProjectForm({ clients }: Props) {
-    const [state, formAction, pending] = useActionState(createProjectAction, null);
+// so each opening starts with fresh action state. Once the project is
+// created the dialog closes and a toast says so
+function CreateProjectForm({ clients, onCreated }: Props & { onCreated: () => void }) {
+    const [state, formAction, pending] = useActionState(async (prev: CreateProjectState, formData: FormData) => {
+        const result = await createProjectAction(prev, formData);
+        if (result?.ok) {
+            toast("Project created");
+            onCreated();
+        }
+        return result;
+    }, null);
 
     const failed = state?.ok === false;
     const message = failed && typeof state.res === "string" ? MESSAGES[state.res] : null;
@@ -79,7 +89,6 @@ function CreateProjectForm({ clients }: Props) {
                 {fieldErrors.termId && <p className="text-sm text-destructive">{fieldErrors.termId[0]}</p>}
             </div>
             {message && <p className="text-sm text-destructive">{message}</p>}
-            {state?.ok && <p className="text-sm">Project created.</p>}
             <PrimaryButton type="submit" className="mt-2 w-full" disabled={pending}>
                 {pending ? "Creating…" : "Create project"}
             </PrimaryButton>

@@ -38,7 +38,7 @@ export const POSITIONS: { key: Position; label: string; pick: string }[] = [
     { key: "directorGa", label: "Director of GA", pick: "Pick a director of GA" },
 ];
 
-export function sowChecks({ sow, milestones, deliverables, team, members }: SowData): Check[] {
+export function sowChecks({ sow, milestones, deliverables, team, members }: Pick<SowData, "sow" | "milestones" | "deliverables" | "team" | "members">): Check[] {
     const checks: Check[] = [
         { key: "pm", group: "People", block: "team", label: "Add a project manager", done: team.some((t) => t.projectRole === "manager"), target: TARGET.pm },
     ];
