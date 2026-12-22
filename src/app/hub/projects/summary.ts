@@ -72,6 +72,7 @@ async function ongoing(project: Project, today: string) {
                 projectId: id,
                 taskNo: t.taskNo,
                 title: t.title,
+                deliverableId: t.deliverableId,
                 place: [milestoneTitle(t.milestoneId), deliverable].filter(Boolean).join(" › ") || "Project-wide",
                 deadline,
                 late: !!deadline && deadline < today,
@@ -81,18 +82,20 @@ async function ongoing(project: Project, today: string) {
         .sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
 
     // check-ins start the week the SOW was signed, as on the project page
-    const due = checkInDue(today, nyDay(sow?.signedAt ?? project.createdAt), checkIns.map((c) => c.weekOf));
+    const checkInStart = nyDay(sow?.signedAt ?? project.createdAt);
+    const checkInWeeks = checkIns.map((c) => c.weekOf);
+    const due = checkInDue(today, checkInStart, checkInWeeks);
     const latest = [...checkIns].sort((a, b) => b.weekOf.localeCompare(a.weekOf))[0] ?? null;
 
-    // the sooner of the client and team meetings
-    const meetings = sow ? [{ label: "Client", ical: sow.clientSync }, { label: "Team", ical: sow.teamSync }] : [];
-    const nextMeet = meetings
+    // the next client and team meetings, soonest first
+    const schedules = sow ? [{ label: "Client", ical: sow.clientSync }, { label: "Team", ical: sow.teamSync }] : [];
+    const meetings = schedules
         .flatMap(({ label, ical }) => {
             const schedule = fromIcal(ical);
             const day = schedule && nextMeeting(schedule, today);
             return schedule && day ? [{ label, day, time: schedule.time }] : [];
         })
-        .sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`))[0] ?? null;
+        .sort((a, b) => `${a.day} ${a.time}`.localeCompare(`${b.day} ${b.time}`));
 
     return {
         status: "ongoing" as const,
@@ -105,8 +108,12 @@ async function ongoing(project: Project, today: string) {
         next: plan.find((d) => !d.doneOn) ?? null,
         tasks: openTasks,
         due,
+        // the day check-ins start and the Fridays already sent, for counting a given week
+        checkInStart,
+        checkInWeeks,
         latest: latest && { status: latest.status, weekOf: latest.weekOf, lastClientContact: latest.lastClientContact },
-        nextMeet,
+        meetings,
+        nextMeet: meetings[0] ?? null,
     };
 }
 
@@ -157,6 +164,8 @@ async function open(project: Project) {
         pm: team.find((m) => m.projectRole === "manager") ?? null,
         team,
         stage,
+        // the signed SOW is uploaded: nothing left for the signers
+        signed: !!sow?.signedFileId,
         chain: [
             { label: "Executive director", id: sow?.execDirector ?? null, name: nameOf(sow?.execDirector) },
             { label: "G/A director", id: sow?.directorGa ?? null, name: nameOf(sow?.directorGa) },
