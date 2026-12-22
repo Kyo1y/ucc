@@ -35,6 +35,8 @@ async function MemberContent({ params }: Props) {
     if (!profile.ok) notFound();
 
     const { member } = profile.res;
+    // signs the fallback invite draft the e-board can send by hand
+    const viewerName = (await getMember(viewer.id))?.name ?? "";
     const as: Viewer = viewer.id === member.id ? "self" : viewer.role === "eboard" ? "eboard" : "member";
     // a past year (an alumnus, say) stays pickable for whoever already has it
     const years = classYearOptions(new Date());
@@ -42,7 +44,7 @@ async function MemberContent({ params }: Props) {
 
     return (
         <PageContainer>
-            <Profile profile={profile.res} joined={nyDay(member.createdAt)} viewer={as} classYears={years} />
+            <Profile profile={profile.res} joined={nyDay(member.createdAt)} viewer={as} viewerName={viewerName} classYears={years} />
         </PageContainer>
     );
 }

@@ -116,6 +116,7 @@ export const EBOARD_ONLY = [
     "project:remove-manager",
     // any role change makes or unmakes a manager
     "project:update-role",
+    "member:invite",
 ] as const;
 
 export const ACTIONS = Object.keys(policies) as PolicyAction[];

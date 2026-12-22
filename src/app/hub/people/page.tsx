@@ -8,6 +8,7 @@ import { listActiveProjects, listProjectMembers } from "@/lib/projects";
 import { plural } from "../projects/summary";
 import { PeopleList, type Person } from "./people-list";
 import { PeopleSkeleton } from "./skeleton";
+import { AddPersonDialog } from "./add-person-dialog";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -50,12 +51,19 @@ async function PeopleContent() {
         analystOn: analysts.get(m.id) ?? [],
     }));
 
+    // signs the e-board's fallback invite draft
+    const inviterName = members.find((m) => m.id === viewer.id)?.name ?? "";
+
     const alumni = people.filter((p) => p.role === "alumni").length;
     const subtitle = `${plural(people.length - alumni, "member")} · ${alumni} alumni`;
 
     return (
         <PageContainer>
-            <PageHeader title="People" subtitle={subtitle} />
+            <PageHeader
+                title="People"
+                subtitle={subtitle}
+                action={viewer.role === "eboard" ? <AddPersonDialog inviterName={inviterName} /> : undefined}
+            />
             <PeopleList people={people} />
         </PageContainer>
     );

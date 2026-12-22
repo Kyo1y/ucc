@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Combobox } from "@base-ui/react/combobox";
 import {
     CalendarIcon, CheckIcon, ChevronDownIcon, CircleCheckBigIcon, FileCheck2Icon, FlagIcon,
-    MailIcon, PencilIcon, PhoneIcon, StoreIcon, XIcon, type LucideIcon,
+    MailIcon, PencilIcon, PhoneIcon, SendIcon, StoreIcon, XIcon, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Pill, type Tone } from "@/components/brand";
@@ -21,6 +21,8 @@ import type { Profile as ProfileData, ProfileProject, ProfileRole } from "@/lib/
 import { fmtPhone, parsePhone, PHONE_JUNK, type PhoneError } from "@/domain/phone";
 import { fmtLong } from "../../projects/[projectId]/_sow/dates";
 import { updateProfileAction } from "../actions/updateProfile";
+import { resendInviteAction } from "../actions/resendInvite";
+import { InviteFallback } from "@/components/hub/invite-fallback";
 
 export type Viewer = "self" | "member" | "eboard";
 type Member = ProfileData["member"];
@@ -47,9 +49,10 @@ const STATUS: Record<ProfileProject["status"], { label: string; tone: Tone; rank
     closed: { label: "Closed", tone: "neutral", rank: 3 },
 };
 
-type Props = { profile: ProfileData; joined: string; viewer: Viewer; classYears: number[] };
+// viewerName: the signed-in person, who signs the fallback invite draft
+type Props = { profile: ProfileData; joined: string; viewer: Viewer; viewerName: string; classYears: number[] };
 
-export function Profile({ profile, joined, viewer, classYears }: Props) {
+export function Profile({ profile, joined, viewer, viewerName, classYears }: Props) {
     const { member, projects, weeks } = profile;
     const [editing, setEditing] = useState(false);
     // only the person edits their own profile; member:update checks the same
@@ -77,6 +80,7 @@ export function Profile({ profile, joined, viewer, classYears }: Props) {
                     <Contact member={member} joined={joined} viewer={viewer} onEdit={() => setEditing(true)} />
                 </div>
                 <div className="flex items-center gap-2">
+                    {viewer === "eboard" && member.status === "invited" && <ResendInvite member={member} viewerName={viewerName} />}
                     {canEdit && (
                         <button
                             type="button"
@@ -117,6 +121,58 @@ export function Profile({ profile, joined, viewer, classYears }: Props) {
                 </Dialog>
             )}
         </div>
+    );
+}
+
+const RESEND_ERRORS = {
+    unauthorized: "Only e-board members can send invites.",
+    member_not_found: "This person couldn't be found. Try reloading the page.",
+    not_invited: "They've already signed in, so there's no invite to send.",
+} as const;
+
+// e-board only, for someone who hasn't signed in yet. Tries the automated email again;
+// if that fails too, offers a filled-in draft to send from the e-board member's own email
+function ResendInvite({ member, viewerName }: { member: Member; viewerName: string }) {
+    const [pending, startTransition] = useTransition();
+    const [failed, setFailed] = useState(false);
+
+    function resend() {
+        startTransition(async () => {
+            const result = await resendInviteAction({ memberId: member.id });
+            if (result.ok) {
+                toast(`Invite sent again to ${member.email}`);
+                return;
+            }
+            if (result.res === "email_failed") {
+                setFailed(true);
+                return;
+            }
+            toast(RESEND_ERRORS[result.res]);
+        });
+    }
+
+    return (
+        <>
+            <button
+                type="button"
+                onClick={resend}
+                disabled={pending}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-secondary px-5 text-[14px] font-medium transition hover:bg-black/[0.08] disabled:opacity-40"
+            >
+                <SendIcon className="size-3.5" /> {pending ? "Sending…" : "Resend invite"}
+            </button>
+            <Dialog open={failed} onOpenChange={setFailed}>
+                <DialogContent className="gap-6 rounded-2xl p-6 shadow-2xl ring-black/10 sm:max-w-md">
+                    <DialogHeader className="gap-1.5">
+                        <DialogTitle className="text-[22px] font-semibold tracking-tight">The invite didn&apos;t send</DialogTitle>
+                        <DialogDescription className="text-[14px]">
+                            Send it from your own email instead. This opens a filled-in draft to {member.email}; you just press Send.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <InviteFallback name={member.name} email={member.email} invitedBy={viewerName} />
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
