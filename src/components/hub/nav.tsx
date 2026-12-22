@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { FolderKanbanIcon, HouseIcon } from "lucide-react";
+import { FolderKanbanIcon, HouseIcon, UsersIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// add pages here as they get built
+// add pages here as they get built. `also`: other paths that count as this page,
+// like a profile (/hub/members/[id]) counting as People
 const hubNav = [
     { href: "/hub", label: "Hub", icon: HouseIcon },
     { href: "/hub/projects", label: "Projects", icon: FolderKanbanIcon },
+    { href: "/hub/people", label: "People", icon: UsersIcon, also: ["/hub/members"] },
 ];
 
 type Props = { className?: string };
@@ -35,7 +37,9 @@ function NavLinks({ className, path }: Props & { path: string }) {
         <nav className={cn("flex flex-col gap-0.5", className)}>
             {hubNav.map((i) => {
                 // Hub only on /hub itself; every other page is under it
-                const active = i.href === "/hub" ? path === "/hub" : path.startsWith(i.href);
+                const active = i.href === "/hub"
+                    ? path === "/hub"
+                    : [i.href, ...(i.also ?? [])].some((p) => path.startsWith(p));
                 return (
                     <Link
                         key={i.href}

@@ -30,7 +30,7 @@ export async function getMember(memberId: string) {
     return member;
 }
 
-// everyone who can still be picked in a dropdown; callers filter by role or status
+// everyone who can still be picked in a dropdown or listed on People; callers filter by role or status
 export async function listMembers() {
     "use cache";
     cacheTag("members");
@@ -42,6 +42,8 @@ export async function listMembers() {
         phone: members.phone,
         role: members.role,
         status: members.status,
+        majors: members.majors,
+        classYear: members.classYear,
     })
     .from(members)
     .where(ne(members.status, "disabled"))
