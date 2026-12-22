@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { LogOutIcon } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { Avatar, Mark } from "@/components/brand";
+import { getMember } from "@/lib/members";
 import { Toaster } from "@/components/ui/sonner";
 import { EscapeBlur } from "./escape-blur";
 import { HubNav } from "./nav";
@@ -56,7 +57,11 @@ async function UserCard() {
     const user = session?.user;
     // the proxy sends signed-out visitors to /login before they get here
     if (!user) return null;
-    const name = user.name ?? user.email ?? "Member";
+    // the name UCC has on file, not Google's display name; an old session without a
+    // memberId falls back to what Google sent
+    const member = user.memberId ? await getMember(user.memberId) : undefined;
+    const name = member?.name ?? user.name ?? user.email ?? "Member";
+    const email = member?.email ?? user.email;
 
     return (
         <div className="flex items-center gap-1 rounded-lg">
@@ -69,7 +74,7 @@ async function UserCard() {
                 <Avatar name={name} size={28} />
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium">{name}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{email}</span>
                 </span>
             </Link>
             <form
