@@ -6,7 +6,7 @@ import type { Executor } from "../../types/executor";
 // deliverable to its tasks and files (deliverable files carry deliverable_id,
 // task files hang off their task). Same idea as milestoneImpact.ts: the
 // preview shows this list, removeDeliverable collects it again and compares
-// tokens (needsConfirm and impactToken from there work on this too)
+// tokens (needsConfirm and impactToken from removal.ts)
 
 export type DeliverableImpact = {
     deliverable: { id: string; title: string };

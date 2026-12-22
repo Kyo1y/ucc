@@ -3,7 +3,7 @@ import { milestoneDeliverables, sow } from "../../../schema";
 import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../../types/writeRes";
 import { deliverableImpact } from "./deliverableImpact";
-import { impactToken, needsConfirm } from "../milestones/milestoneImpact";
+import { impactToken, needsConfirm } from "../../removal";
 
 // token: from the preview (previewRemoveDeliverableAction); required once tasks or
 // files are under the deliverable, and it must still match what would be deleted

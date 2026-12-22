@@ -1,7 +1,8 @@
 import { db } from "@/db";
-import { files, taskAssignments, tasks } from "../../schema";
+import { taskAssignments, tasks } from "../../schema";
 import { and, eq } from "drizzle-orm";
-import { impactToken } from "../sow/milestones/milestoneImpact";
+import { impactToken } from "../removal";
+import { taskImpact } from "./taskImpact";
 
 type DeleteTaskInput = Pick<
     typeof tasks.$inferSelect,
@@ -14,23 +15,18 @@ export async function deleteTask(input: DeleteTaskInput) {
             eq(tasks.projectId, input.projectId),
             eq(tasks.taskNo, input.taskNo)
         );
-        // lock the task so new assignments and files cannot be added before deletion
-        const [task] = await tx.select().from(tasks).where(condition).for("update");
-        if (!task)
-            return { ok: false as const, res: "task_not_found" as const };
+        // the same list the preview showed, with the task and its files locked:
+        // new assignments and files cannot be added before deletion
+        const impact = await taskImpact(tx, input, true);
+        if (!impact.ok)
+            return impact;
+        const { task, files: taskFiles } = impact.res;
 
         const assignments = await tx.select({ memberId: taskAssignments.memberId })
             .from(taskAssignments)
             .where(and(
                 eq(taskAssignments.projectId, input.projectId),
                 eq(taskAssignments.taskNo, input.taskNo),
-            ))
-            .for("update");
-        const taskFiles = await tx.select({ id: files.id, driveFileId: files.driveFileId, uploadedBy: files.uploadedBy })
-            .from(files)
-            .where(and(
-                eq(files.projectId, input.projectId),
-                eq(files.taskNo, input.taskNo),
             ))
             .for("update");
 

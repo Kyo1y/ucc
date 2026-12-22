@@ -2,7 +2,8 @@ import { db } from "@/db";
 import { sow, sowMilestones } from "../../../schema";
 import { and, eq } from "drizzle-orm";
 import type { WriteRes } from "../../types/writeRes";
-import { impactToken, milestoneImpact, needsConfirm } from "./milestoneImpact";
+import { milestoneImpact } from "./milestoneImpact";
+import { impactToken, needsConfirm } from "../../removal";
 
 // token: from the preview (previewRemoveMilestoneAction); required once tasks or
 // files are under the milestone, and it must still match what would be deleted

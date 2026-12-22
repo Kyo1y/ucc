@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { files, milestoneDeliverables, sowMilestones, tasks } from "../../../schema";
 import type { Executor } from "../../types/executor";
@@ -7,7 +6,7 @@ import type { Executor } from "../../types/executor";
 // milestone to its deliverables, tasks (deliverable tasks carry milestone_id
 // too) and files (milestone and deliverable files carry milestone_id, task
 // files hang off their task). The preview shows this list; removeMilestone
-// collects it again and compares tokens, so nobody deletes more than they saw
+// collects it again and compares tokens (removal.ts), so nobody deletes more than they saw
 
 export type MilestoneImpact = {
     milestone: { id: string; title: string };
@@ -57,29 +56,3 @@ export async function milestoneImpact(ex: Executor, input: Input, lock = false) 
     return { ok: true as const, res: impact };
 }
 
-// what needsConfirm and impactToken look at, so a deliverable's impact
-// (deliverableImpact.ts, no deliverables under it) works with them too
-type Removal = {
-    deliverables?: { id: string }[];
-    tasks: { taskNo: string }[];
-    files: { id: string }[];
-};
-
-// a plain draft is only milestones and deliverables; the Undo toast is enough.
-// Work under them (tasks, files) needs the typed confirm and a token
-export function needsConfirm(impact: Removal) {
-    return impact.tasks.length > 0 || impact.files.length > 0;
-}
-
-// A fingerprint of what would be deleted: the ids, tagged by kind and sorted
-// (the database doesn't promise an order), hashed with sha256. The same rows
-// always give the same token; any row added or removed gives a different one.
-// Not a secret: it only shows the caller's view of the rows is current
-export function impactToken(impact: Removal) {
-    const ids = [
-        ...(impact.deliverables ?? []).map((d) => `d:${d.id}`),
-        ...impact.tasks.map((t) => `t:${t.taskNo}`),
-        ...impact.files.map((f) => `f:${f.id}`),
-    ].sort();
-    return createHash("sha256").update(ids.join("\n")).digest("hex");
-}

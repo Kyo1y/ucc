@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { authorize } from "@/lib/auth";
 import { deliverableImpact, type DeliverableImpact } from "@/db/tools/sow/deliverables/deliverableImpact";
-import { impactToken, needsConfirm } from "@/db/tools/sow/milestones/milestoneImpact";
+import { impactToken, needsConfirm } from "@/db/tools/removal";
 
 const zPreviewRemoveDeliverable = z.object({
     projectId: z.uuid(),

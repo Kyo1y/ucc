@@ -1,11 +1,10 @@
 "use server";
 
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { files, tasks } from "@/db/schema";
 import { authorize } from "@/lib/auth";
-import { impactToken } from "@/db/tools/sow/milestones/milestoneImpact";
+import { impactToken } from "@/db/tools/removal";
+import { taskImpact } from "@/db/tools/tasks/taskImpact";
 
 const zPreview = z.object({ projectId: z.uuid(), taskNo: z.uuid() });
 
@@ -15,15 +14,19 @@ export async function previewDeleteTaskAction(input: z.input<typeof zPreview>) {
     const { projectId, taskNo } = parsed.data;
     if (!(await authorize("project:delete-task", projectId))) return { ok: false as const, res: "unauthorized" };
 
-    const [task] = await db.select({ title: tasks.title }).from(tasks)
-        .where(and(eq(tasks.projectId, projectId), eq(tasks.taskNo, taskNo)));
-    if (!task) return { ok: false as const, res: "task_not_found" };
+    // a plain read, no transaction or locks: deleteTask checks again under its locks
+    const impact = await taskImpact(db, { projectId, taskNo });
+    if (!impact.ok) return impact;
 
-    const attachments = await db.select({ id: files.id, name: files.name,  }).from(files)
-        .where(and(eq(files.projectId, projectId), eq(files.taskNo, taskNo)));
-    const impact = { tasks: [], files: attachments };
+    const removal = { tasks: [], files: impact.res.files };
     return {
         ok: true as const,
-        res: { ...impact, confirm: attachments.length > 0, token: impactToken(impact) },
+        res: {
+            tasks: [],
+            // the browser needs names, not Drive ids
+            files: impact.res.files.map(({ id, name }) => ({ id, name })),
+            confirm: removal.files.length > 0,
+            token: impactToken(removal),
+        },
     };
 }
