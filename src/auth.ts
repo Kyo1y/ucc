@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
+import { revalidateTag } from "next/cache";
 import { selectMember } from "./db/tools/members/selectMember";
 import { updateMember } from "./db/tools/members/updateMember";
 
@@ -24,6 +25,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             };
             if (member.res.status !== "active") {
                 await updateMember({ id: member.res.id, status: "active"});
+                // the People page and profiles cache the status; this runs in the OAuth
+                // route handler, where updateTag isn't allowed, so expire: 0 drops the
+                // stale "invited" copy before the next page reads it
+                revalidateTag("members", { expire: 0 });
             }
             return true;
         },
