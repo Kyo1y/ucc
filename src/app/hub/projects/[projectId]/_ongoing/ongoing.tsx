@@ -1,12 +1,13 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import {
-    CalendarClockIcon, ChevronLeftIcon, EllipsisIcon, FileDownIcon, FileTextIcon, FolderOpenIcon,
-    InfoIcon, NotebookPenIcon, TriangleAlertIcon,
+    CalendarClockIcon, ChevronLeftIcon, CircleCheckIcon, EllipsisIcon, FileDownIcon, FileTextIcon, FolderOpenIcon,
+    InfoIcon, NotebookPenIcon, TriangleAlertIcon, UserRoundIcon,
 } from "lucide-react";
-import { Avatar } from "@/components/brand";
+import { Avatar, Pill } from "@/components/brand";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -96,13 +97,13 @@ function Keys() {
 // ---- header ----
 
 function Header() {
-    const { project, team, tasks, deliverables, showTasks, showDeliverable, isBehind, isLate, canUpload } = useOngoing();
+    const { project, team, tasks, deliverables, showTasks, showDeliverable, isBehind, isLate, canUpload, completed } = useOngoing();
     const pm = team.find((m) => m.projectRole === "manager");
 
     // what to look at first; each is said here once, and nowhere else as a warning
     const behind = deliverables.filter(isBehind);
     const late = tasks.filter(isLate).length;
-    const unassigned = tasks.filter((t) => t.status === "ongoing" && t.assignees.length === 0).length;
+    const unassigned = completed ? 0 : tasks.filter((t) => t.status === "ongoing" && t.assignees.length === 0).length;
     const attention = [
         ...behind.map((d) => ({ key: d.id, text: `${d.title} was due ${fmtShort(d.end)}`, go: () => showDeliverable(d.id) })),
         ...(late ? [{ key: "late", text: `${late} task${late > 1 ? "s" : ""} late`, go: () => showTasks({ who: "all", show: "late" }) }] : []),
@@ -118,12 +119,12 @@ function Header() {
                 <div className="min-w-0 flex-1 basis-[22rem]">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <h1 className="min-w-0 max-w-full wrap-anywhere text-[28px] leading-tight font-semibold tracking-[-0.03em]">{project.name}</h1>
-                        <HealthPill />
+                        {completed ? <Pill tone="neutral"><CircleCheckIcon className="size-3" />Completed</Pill> : <HealthPill />}
                         {!canUpload && <span className="text-[12px] text-muted-foreground">Read only</span>}
                     </div>
                     <p className="mt-1 wrap-anywhere text-[14px] text-muted-foreground">
                         For <ClientCard />
-                        {pm && <> · led by <span className="text-foreground/80">{pm.name}</span></>}
+                        {pm && <> · led by <ProfileLink id={pm.memberId} className="text-foreground/80">{pm.name}</ProfileLink></>}
                     </p>
                 </div>
                 <div className="flex items-center gap-2 pt-1">
@@ -236,14 +237,14 @@ function TeamStack() {
                         const mine = tasks.filter((t) => t.status === "ongoing" && t.assignees.includes(m.memberId));
                         const late = mine.filter(isLate).length;
                         return (
-                            <li key={m.memberId}>
+                            <li key={m.memberId} className="flex items-center gap-1">
                                 <button
                                     type="button"
                                     onClick={() => {
                                         showTasks({ who: m.memberId, show: "open" });
                                         setOpen(false);
                                     }}
-                                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-secondary"
+                                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-secondary"
                                 >
                                     <Avatar name={m.name} size={28} />
                                     <span className="min-w-0 flex-1">
@@ -255,6 +256,11 @@ function TeamStack() {
                                         {late > 0 && <span className="block font-medium text-destructive">{late} late</span>}
                                     </span>
                                 </button>
+                                {/* the row shows their tasks; this opens who they are */}
+                                <ProfileLink id={m.memberId} title={`${m.name}'s profile`} className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground">
+                                    <UserRoundIcon className="size-3.5" />
+                                    <span className="sr-only">{`${m.name}'s profile`}</span>
+                                </ProfileLink>
                             </li>
                         );
                     })}

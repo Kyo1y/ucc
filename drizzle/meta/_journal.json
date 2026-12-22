@@ -64,6 +64,20 @@
       "when": 1797740104189,
       "tag": "0008_ongoing_project_check_ins",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797906617520,
+      "tag": "0009_members_majors_class_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797908543320,
+      "tag": "0010_project_members_left_at",
+      "breakpoints": true
     }
   ]
 }

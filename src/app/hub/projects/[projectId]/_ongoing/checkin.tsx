@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { useState } from "react";
 import { CheckIcon, NotebookPenIcon, PencilLineIcon, TriangleAlertIcon } from "lucide-react";
 import { Avatar, Pill, type Tone } from "@/components/brand";
@@ -263,8 +264,10 @@ function CheckInEntry({ c }: { c: CheckIn }) {
                 {/* only the latest says how the project is now; older ones are history, in grey */}
                 <Pill tone={latest ? s.tone : undefined}>{s.label}</Pill>
                 <span className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
-                    <Avatar name={personName(c.authorId)} size={20} />
-                    <span className="text-foreground/80">{personName(c.authorId)}</span>·
+                    <ProfileLink id={c.authorId} className="inline-flex items-center gap-2 text-foreground/80">
+                        <Avatar name={personName(c.authorId)} size={20} className="pointer-events-none" />
+                        {personName(c.authorId)}
+                    </ProfileLink>·
                     {late > 0 ? <span className="font-medium text-warning">{late} day{late > 1 ? "s" : ""} late</span> : "On time"}
                 </span>
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { PlusIcon } from "lucide-react";
 import { Avatar } from "@/components/brand";
 import { cn } from "@/lib/utils";
@@ -210,7 +211,9 @@ function FilesView() {
                         ) : (
                             <span className="text-[12px] text-muted-foreground">{at.label}</span>
                         )}
-                        <Avatar name={personName(f.uploadedBy)} size={20} />
+                        <ProfileLink id={f.uploadedBy} title={`Added by ${personName(f.uploadedBy)}`} className="shrink-0 rounded-full">
+                            <Avatar name={personName(f.uploadedBy)} size={20} className="pointer-events-none" />
+                        </ProfileLink>
                         <span className="w-14 text-right text-[12px] text-muted-foreground tabular-nums">{fmtShort(nyDay(f.createdAt))}</span>
                     </li>
                 );

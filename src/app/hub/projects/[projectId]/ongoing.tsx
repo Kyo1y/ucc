@@ -12,7 +12,7 @@ import { fromIcal } from "@/lib/meetingSchedule";
 import { nyDay } from "@/domain/checkIns";
 import { dayList, dayOf, fmtTime, nextMeeting } from "./_sow/dates";
 import { OngoingView } from "./_ongoing/ongoing";
-import type { FileKind } from "./_ongoing/data";
+import type { FileKind, OngoingData } from "./_ongoing/data";
 
 type Project = Awaited<ReturnType<typeof listAllProjects>>[number];
 
@@ -51,7 +51,9 @@ export async function Ongoing({ project, searchParams }: { project: Project; sea
     const now = new Date();
     const today = nyDay(now);
     const role = team.find((m) => m.memberId === member.id)?.projectRole;
-    const canManage = member.role === "eboard" || role === "manager";
+    // a finished project is read-only for everyone, e-board included
+    const completed = project.status === "completed";
+    const canManage = !completed && (member.role === "eboard" || role === "manager");
     const isOnProject = member.role === "eboard" || !!role;
     const meetings = [
         { label: "Client", ical: sow.clientSync },
@@ -72,16 +74,18 @@ export async function Ongoing({ project, searchParams }: { project: Project; sea
         ...team.map((m) => m.memberId),
         ...files.map((f) => f.uploadedBy),
         ...checkIns.map((c) => c.authorId),
+        // someone who left keeps the tasks they finished, so they're named on them
+        ...assignments.map((a) => a.memberId),
     ]);
-    const oversight = [
+    const oversight: OngoingData["oversight"] = [
         { label: "Executive director", id: sow.execDirector },
         { label: "G/A director", id: sow.directorGa },
         { label: "Executive manager", id: sow.execManager },
     ].flatMap(({ label, id }) => {
         const person = members.find((m) => m.id === id);
-        return person ? [{ label, name: person.name }] : [];
+        return person ? [{ label, id: person.id, name: person.name }] : [];
     });
-    if (sow.advisor) oversight.push({ label: "Advisor", name: sow.advisor });
+    if (sow.advisor) oversight.push({ label: "Advisor", id: null, name: sow.advisor });
 
     return (
         <OngoingView
@@ -118,9 +122,11 @@ export async function Ongoing({ project, searchParams }: { project: Project; sea
             }))}
             checkIns={checkIns}
             memberId={member.id}
+            completed={completed}
             canManage={canManage}
-            canUpload={isOnProject}
-            canViewPdf={isOnProject}
+            canUpload={!completed && isOnProject}
+            // the PDF route lets every active member in
+            canViewPdf
             openOnLoad={{
                 deliverable: one(query.deliverable),
                 task: one(query.task),

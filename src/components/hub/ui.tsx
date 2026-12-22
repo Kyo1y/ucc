@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 // the design's grey input look, as overrides on the shadcn Input / Textarea / SelectTrigger
@@ -38,4 +39,21 @@ export function PrimaryButton({ className, ...props }: React.ComponentProps<"but
 
 export function Empty({ children }: { children: React.ReactNode }) {
     return <p className="surface px-5 py-8 text-center text-[14px] text-muted-foreground">{children}</p>;
+}
+
+// a person's name or face that opens their profile; plain text when there's no one to
+// link to (a removed member, a free-text advisor). Raised above a row's stretched link
+export function ProfileLink({ id, className, children, title }: {
+    id: string | null | undefined; className?: string; children: React.ReactNode; title?: string;
+}) {
+    if (!id) return <span className={className} title={title}>{children}</span>;
+    return (
+        <Link
+            href={`/hub/members/${id}`}
+            title={title}
+            className={cn("relative z-10 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary", className)}
+        >
+            {children}
+        </Link>
+    );
 }

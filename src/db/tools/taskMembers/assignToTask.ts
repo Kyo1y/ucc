@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { taskAssignments } from "../../schema";
 import { DrizzleQueryError } from "drizzle-orm";
+import { onTeamNow } from "../projectMembers/onTeamNow";
 import type { WriteRes } from "../types/writeRes";
 import postgres from "postgres";
 
@@ -11,11 +12,22 @@ type AssignmentInput = Pick<
 
 export async function assignToTask(input: AssignmentInput[]): Promise<WriteRes> {
     try {
-        const inserted = await db.insert(taskAssignments).values(input).onConflictDoNothing().returning();
-        return {
-            ok: true as const,
-            res: inserted
-        };
+        return await db.transaction(async (tx) => {
+            // someone who left still has their row, so the foreign key would let them in
+            const byProject = Map.groupBy(input, (a) => a.projectId);
+            for (const [projectId, rows] of byProject) {
+                if (!(await onTeamNow(tx, projectId, rows.map((r) => r.memberId))))
+                    return {
+                        ok: false as const,
+                        res: "member_not_in_project" as const
+                    };
+            }
+            const inserted = await tx.insert(taskAssignments).values(input).onConflictDoNothing().returning();
+            return {
+                ok: true as const,
+                res: inserted
+            };
+        });
     } catch (e) {
         const pg = e instanceof DrizzleQueryError && e.cause instanceof postgres.PostgresError ? e.cause : null;
         // if task doesn't exist in this project

@@ -38,7 +38,8 @@ export type OngoingData = {
     client: Awaited<ReturnType<typeof listActiveClients>>[number] | undefined;
     team: TeamMember[];
     people: { id: string; name: string }[];
-    oversight: { label: string; name: string }[];
+    // id is null for the advisor, who isn't a member
+    oversight: { label: string; id: string | null; name: string }[];
     meetings: { label: string; next: string; time: string; when: string; length: string }[];
     milestones: Milestone[];
     deliverables: Deliverable[];
@@ -46,6 +47,8 @@ export type OngoingData = {
     files: ProjectFile[];
     checkIns: CheckIn[];
     memberId: string;
+    // a finished project: nothing on it can be changed, by anyone
+    completed: boolean;
     canManage: boolean;
     canUpload: boolean;
     canViewPdf: boolean;

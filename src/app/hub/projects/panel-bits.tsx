@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CheckIcon, FolderOpenIcon, MailIcon, NetworkIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { ProfileLink } from "@/components/hub/ui";
 import { Avatar } from "@/components/brand";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -162,7 +163,7 @@ export function TeamPopover({ team, chain }: { team: TeamMember[]; chain: OpenSu
                         <li key={m.memberId} className="flex items-center gap-3">
                             <Avatar name={m.name} size={30} />
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate font-medium">{m.name}</span>
+                                <ProfileLink id={m.memberId} className="block truncate font-medium">{m.name}</ProfileLink>
                                 <span className="block text-muted-foreground">{m.projectRole === "manager" ? "Project manager" : "Analyst"}</span>
                             </span>
                             <a href={`mailto:${m.email}`} aria-label={`Email ${m.name}`} className="text-muted-foreground transition hover:text-foreground">
@@ -178,7 +179,9 @@ export function TeamPopover({ team, chain }: { team: TeamMember[]; chain: OpenSu
                     {chain.map((c) => (
                         <div key={c.label} className="flex justify-between gap-4">
                             <dt className="text-muted-foreground">{c.label}</dt>
-                            <dd className={cn(!c.name && "text-muted-foreground")}>{c.name ?? "Not picked yet"}</dd>
+                            <dd className={cn(!c.name && "text-muted-foreground")}>
+                                {c.name ? <ProfileLink id={c.id}>{c.name}</ProfileLink> : "Not picked yet"}
+                            </dd>
                         </div>
                     ))}
                 </dl>

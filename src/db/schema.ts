@@ -34,9 +34,13 @@ export const members = pgTable("members", {
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     googleSub: text("google_sub").unique(),
     googlePermissionId: text("google_permission_id").unique(),
+    // names from UNION_MAJORS in src/lib/majors.ts, checked in code; first is the primary major
+    majors: text("majors").array().notNull().default(sql`'{}'::text[]`),
+    classYear: integer("class_year"),
 },
 (t) => [
     uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),
+    check("members_majors_max_two", sql`cardinality(${t.majors}) <= 2`),
 ]);
 
 export const projects = pgTable("projects", {
@@ -97,7 +101,10 @@ export const tasks = pgTable("tasks", {
 export const projectMembers = pgTable("project_members", {
     projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
     memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "restrict" }),
-    projectRole: projectRole("project_role").notNull()
+    projectRole: projectRole("project_role").notNull(),
+    // set when they come off the project. The row stays, so their history and the tasks
+    // they finished stay with it; null means they're on the team now
+    leftAt: timestamp("left_at", { withTimezone: true }),
 },
 (t) => [primaryKey({ columns: [t.projectId, t.memberId] })]
 )

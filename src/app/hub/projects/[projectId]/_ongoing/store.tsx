@@ -73,11 +73,12 @@ function useOngoingState(data: OngoingData) {
     const [hiddenTasks, setHiddenTasks] = useState<Set<string>>(() => new Set());
     const tasks = optimisticTasks.filter((t) => !hiddenTasks.has(t.id));
 
-    const isLate = (t: Task) => t.status === "ongoing" && !!t.deadline && t.deadline < today;
-    const isBehind = (d: Deliverable) => !d.completedAt && d.end < today;
+    // once the project is finished nothing left open on it counts as late
+    const isLate = (t: Task) => !data.completed && t.status === "ongoing" && !!t.deadline && t.deadline < today;
+    const isBehind = (d: Deliverable) => !data.completed && !d.completedAt && d.end < today;
     const isCurrent = (d: Deliverable) => !d.completedAt && d.start <= today && today <= d.end;
     const personName = (id: string | null) => data.people.find((m) => m.id === id)?.name ?? "Former member";
-    const canEditTask = (task: Task) => canManage || task.assignees.includes(memberId);
+    const canEditTask = (task: Task) => !data.completed && (canManage || task.assignees.includes(memberId));
 
     const lateTasksOnLoad = !!data.openOnLoad?.lateTasks;
     const [view, setCurrentView] = useState<View>(lateTasksOnLoad ? "tasks" : "plan");

@@ -42,6 +42,7 @@ const data: OngoingData = {
     files: [],
     checkIns: [],
     memberId: "manager",
+    completed: false,
     canManage: true,
     canUpload: true,
     canViewPdf: true,
@@ -65,6 +66,22 @@ describe("ongoing projects", () => {
         expect(html).toContain("Read only");
         expect(html).not.toContain("New task");
         expect(html).not.toContain("Write check-in");
+        expect(html).toMatch(/<button[^>]*aria-label="Mark &quot;Review findings&quot; done"[^>]*disabled/);
+    });
+
+    test("a completed project is read-only even for the task's assignee, and nothing on it is late", () => {
+        const html = render({
+            completed: true,
+            canManage: false,
+            canUpload: false,
+            today: "2026-12-28",
+            tasks: [{ ...data.tasks[0], assignees: ["manager"] }],
+        });
+        expect(html).toContain("Completed");
+        expect(html).toContain("Read only");
+        expect(html).not.toContain("New task");
+        expect(html).not.toMatch(/task(s)? late/);
+        expect(html).not.toContain("was due");
         expect(html).toMatch(/<button[^>]*aria-label="Mark &quot;Review findings&quot; done"[^>]*disabled/);
     });
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FolderOpenIcon } from "lucide-react";
 import { Avatar, Pill } from "@/components/brand";
-import { Empty } from "@/components/hub/ui";
+import { Empty, ProfileLink } from "@/components/hub/ui";
 import { cn } from "@/lib/utils";
 import type { listActiveClients } from "@/lib/clients";
 import type { listMembers } from "@/lib/members";
@@ -114,10 +114,10 @@ function Pm({ pm, empty }: { pm: OngoingSummary["pm"]; empty?: React.ReactNode }
         <div className="min-w-0 text-[13px]">
             <Small>Project manager</Small>
             {pm ? (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                    <Avatar name={pm.name} size={20} />
+                <ProfileLink id={pm.memberId} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <Avatar name={pm.name} size={20} className="pointer-events-none" />
                     <span className="@[40rem]:sr-only @[50rem]:not-sr-only">{pm.name}</span>
-                </span>
+                </ProfileLink>
             ) : empty ?? (
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span className="size-5 shrink-0 rounded-full border border-dashed border-black/40" />

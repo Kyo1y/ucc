@@ -41,7 +41,7 @@ export async function removeFromProjectAction(input: RemoveFromProjectInput): Pr
         return { ok: false, res: "unauthorized" };
     }
 
-    // also deletes the member's task assignments in this project (cascade)
+    // the membership is kept with a left_at; only their assignments on unfinished tasks go
     const removed = await removeFromProject([parsed.data]);
     const [row] = removed.res;
     // if someone else removed them in the meantime
@@ -51,7 +51,7 @@ export async function removeFromProjectAction(input: RemoveFromProjectInput): Pr
 
     // getMemberProjectIds is cached under this tag; it decides the member's permissions
     updateTag(`member:${memberId}:projects`);
-    // getAssignedTasks is cached under this tag; the cascade removed assignments
+    // getAssignedTasks is cached under this tag; their unfinished assignments were removed
     updateTag(`member:${memberId}:task-assignments`);
     updateTag(`project:${projectId}:task-assignments`);
     // the project's team list will be cached under this tag

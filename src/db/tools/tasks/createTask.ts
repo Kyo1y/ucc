@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { taskAssignments, tasks } from '../../schema';
 import { WriteRes } from '../types/writeRes';
 import { DrizzleQueryError } from 'drizzle-orm';
+import { onTeamNow } from '../projectMembers/onTeamNow';
 import postgres from 'postgres';
 
 // a task belongs to the project, a milestone, or a deliverable (which needs its milestone too)
@@ -21,6 +22,9 @@ export async function createTask(input: CreateTaskInput): Promise<WriteRes> {
     try {
         const { assignees = [], ...fields } = input;
         return await db.transaction(async (tx) => {
+            // someone who left still has their row, so the foreign key would let them in
+            if (!(await onTeamNow(tx, fields.projectId, assignees)))
+                return { ok: false as const, res: "member_not_in_project" as const };
             const [task] = await tx.insert(tasks).values(fields).returning();
             if (assignees.length) {
                 await tx.insert(taskAssignments).values(

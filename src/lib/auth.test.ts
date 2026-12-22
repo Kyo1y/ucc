@@ -133,7 +133,7 @@ describe.each(MANAGER_ONLY)("%s (manager only)", (action) => {
     });
 });
 
-const ANY_MEMBER = ["project:view", "project:wide-upload"] as const;
+const ANY_MEMBER = ["project:wide-upload"] as const;
 describe.each(ANY_MEMBER)("%s (any project member)", (action) => {
     test.each<ProjectRole>(["manager", "analyst"])("allows a %s", async (role) => {
         inProjects(["p1", role]);

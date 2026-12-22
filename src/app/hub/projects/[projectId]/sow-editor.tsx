@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarClockIcon, ChartGanttIcon, ChevronLeftIcon, HandshakeIcon, RouteIcon, TargetIcon } from "lucide-react";
@@ -120,7 +121,7 @@ function Header({ className }: { className?: string }) {
                 <h1 className="wrap-anywhere text-[28px] leading-tight font-semibold tracking-[-0.03em]">{projectName}</h1>
                 <p className="mt-1 wrap-anywhere text-[14px] text-muted-foreground">
                     {client ? <>For <span className="text-foreground/80">{client.name}</span></> : "Client archived"}
-                    {pm && <> · led by <span className="text-foreground/80">{pm.name}</span></>}
+                    {pm && <> · led by <ProfileLink id={pm.memberId} className="text-foreground/80">{pm.name}</ProfileLink></>}
                 </p>
             </div>
             {/* the numbers people ask about first */}

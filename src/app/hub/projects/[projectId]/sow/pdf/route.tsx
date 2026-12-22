@@ -1,5 +1,5 @@
 import { renderToBuffer } from "@react-pdf/renderer";
-import { authorize } from "@/lib/auth";
+import { getCurrentMember } from "@/lib/auth";
 import { listActiveClients } from "@/lib/clients";
 import { listMembers } from "@/lib/members";
 import { listActiveProjects, listProjectMembers } from "@/lib/projects";
@@ -24,8 +24,8 @@ const ERRORS: Record<DocumentError, string> = {
 export async function GET(_req: Request, ctx: RouteContext<"/hub/projects/[projectId]/sow/pdf">) {
     const { projectId } = await ctx.params;
 
-    // the project's team and e-board; it holds the client's contact details
-    if (!(await authorize("project:view", projectId)))
+    // every active member can see every project, so its SOW too
+    if (!(await getCurrentMember()))
         return new Response("You don't have access to this project.", { status: 403 });
 
     // the same loaders the SOW page uses, so the PDF shows what the page shows

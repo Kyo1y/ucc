@@ -1,4 +1,4 @@
-import { listActiveProjects } from "@/lib/projects"
+import { listAllProjects } from "@/lib/projects"
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Ongoing } from "./ongoing";
@@ -12,11 +12,13 @@ export default async function ProjectPage({
   params: Promise<{ projectId: string }>
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-    const [{ projectId }, allProjects] = await Promise.all([params, listActiveProjects()])
+    const [{ projectId }, allProjects] = await Promise.all([params, listAllProjects()])
     const project = allProjects.find((p) => p.id === projectId);
-    if (!project) notFound();
+    // closed projects have no page
+    if (!project || project.status === "closed") notFound();
 
-    if (project.status === "ongoing") {
+    // a completed project shows the same page, read-only
+    if (project.status === "ongoing" || project.status === "completed") {
         return (
             <Suspense fallback={<OngoingSkeleton />}>
                 <Ongoing project={project} searchParams={searchParams} />

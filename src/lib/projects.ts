@@ -1,13 +1,14 @@
 import { db } from "@/db";
 import { cacheTag } from "next/cache";
 import { projects, projectMembers, clients, members } from "@/db/schema";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 export async function listActiveProjects() {
     const activeProjects = (await listAllProjects()).filter((p) => p.status === "open" || p.status === "ongoing");
     return activeProjects;
 };
 
+// the projects they're on now; auth decides permissions from this
 export async function getMemberProjectIds(memberId: string) {
     "use cache";
     cacheTag(`member:${memberId}:projects`);
@@ -17,12 +18,28 @@ export async function getMemberProjectIds(memberId: string) {
         projectRole: projectMembers.projectRole 
     })
     .from(projectMembers)
-    .where(
-        eq(projectMembers.memberId, memberId)
-    );
+    .where(and(
+        eq(projectMembers.memberId, memberId),
+        isNull(projectMembers.leftAt),
+    ));
 };
 
-// the project's team with each person's contact info
+// every project they've been on, including ones they've left; for their profile.
+// Never use it for permissions
+export async function getMemberProjectHistory(memberId: string) {
+    "use cache";
+    cacheTag(`member:${memberId}:projects`);
+
+    return await db.select({
+        projectId: projectMembers.projectId,
+        projectRole: projectMembers.projectRole,
+        leftAt: projectMembers.leftAt,
+    })
+    .from(projectMembers)
+    .where(eq(projectMembers.memberId, memberId));
+};
+
+// the project's team now, with each person's contact info
 export async function listProjectMembers(projectId: string) {
     "use cache";
     cacheTag(`project:${projectId}:members`);
@@ -36,7 +53,7 @@ export async function listProjectMembers(projectId: string) {
     })
     .from(projectMembers)
     .innerJoin(members, eq(projectMembers.memberId, members.id))
-    .where(eq(projectMembers.projectId, projectId))
+    .where(and(eq(projectMembers.projectId, projectId), isNull(projectMembers.leftAt)))
     .orderBy(asc(members.name));
 };
 

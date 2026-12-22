@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { Fragment, useEffect, useLayoutEffect, useOptimistic, useRef, useState, useSyncExternalStore } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { toast } from "sonner";
@@ -254,7 +255,7 @@ function TeamSection() {
             <div className="group flex h-10 items-center gap-2.5 rounded-lg px-2 hover:bg-secondary/70">
                 <Avatar name={t.name} size={28} />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13.5px] leading-snug font-medium">{t.name}</p>
+                    <ProfileLink id={t.memberId} className="block truncate text-[13.5px] leading-snug font-medium">{t.name}</ProfileLink>
                     <p className="truncate text-[12px] text-muted-foreground">{t.email}</p>
                 </div>
                 {/* the role is a switch for e-board: click to flip PM ⇄ analyst */}
@@ -410,6 +411,8 @@ function ChainSection() {
                     const stale = !!holder && !(holder.role === "eboard" && holder.status === "active");
                     const slot = holder ? (
                         <FilledSlot
+                            // the picker is a button, so only a read-only slot links
+                            profileId={canEdit ? undefined : holder.id}
                             name={holder.name}
                             role={stale ? "No longer active e-board" : p.label}
                             warning={stale}
@@ -483,12 +486,12 @@ function Advisor({ autoFocus, onDone }: { autoFocus: boolean; onDone: () => void
 
 // ---- slots ----
 
-function FilledSlot({ name, role, warning, onClear }: { name: string; role: string; warning?: boolean; onClear?: () => void }) {
+function FilledSlot({ profileId, name, role, warning, onClear }: { profileId?: string; name: string; role: string; warning?: boolean; onClear?: () => void }) {
     return (
         <span className="group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-secondary/70">
             <Avatar name={name} size={28} />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] leading-snug font-medium">{name}</span>
+                <ProfileLink id={profileId} className="block truncate text-[13.5px] leading-snug font-medium">{name}</ProfileLink>
                 <span className={cn("block truncate text-[12px]", warning ? "text-warning" : "text-muted-foreground")}>{role}</span>
             </span>
             {onClear && (

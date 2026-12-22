@@ -1,32 +1,21 @@
 import { db } from "@/db";
-import { projectMembers } from "../../schema";
-import { and, eq, or } from "drizzle-orm";
+import type { projectMembers } from "../../schema";
 import type { WriteRes } from "../types/writeRes";
+import { endMemberships } from "./endMemberships";
 
 type RemovalInput = Pick<
     typeof projectMembers.$inferSelect,
     "projectId" | "memberId"
 >;
 
+// takes them off the team; the membership is kept with a left_at, and only their
+// assignments on unfinished tasks go (see endMemberships)
 export async function removeFromProject(input: RemovalInput[]): Promise<WriteRes> {
-    // or() with no conditions is undefined, which would delete every row
-    if (input.length === 0)
-        return {
-            ok: true as const,
-            res: []
-        };
-
-    // also deletes the member's task assignments in that project (cascade)
-    const deleted = await db.delete(projectMembers).where(
-        or(...input.map((m) => and(
-            eq(projectMembers.projectId, m.projectId),
-            eq(projectMembers.memberId, m.memberId),
-        )))
-    ).returning();
-    // callers: for each deleted row, clear both member:${memberId}:projects and member:${memberId}:task-assignments,
-    // because the cascade also removed that member's task assignments in the project
+    const ended = await db.transaction((tx) => endMemberships(tx, input));
+    // callers: for each ended row, clear both member:${memberId}:projects and member:${memberId}:task-assignments,
+    // and the project's members and task-assignments tags
     return {
         ok: true as const,
-        res: deleted
+        res: ended
     };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { Building2Icon, CalendarClockIcon, ExternalLinkIcon, FileTextIcon, FolderOpenIcon, MailIcon, NetworkIcon, UsersIcon } from "lucide-react";
 import { Avatar } from "@/components/brand";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ function ChainSection() {
                 {oversight.map((o) => (
                     <div key={o.label} className="contents">
                         <dt className="text-muted-foreground">{o.label}</dt>
-                        <dd className="truncate text-right">{o.name}</dd>
+                        <dd className="truncate text-right"><ProfileLink id={o.id}>{o.name}</ProfileLink></dd>
                     </div>
                 ))}
             </dl>

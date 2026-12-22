@@ -86,7 +86,6 @@ async function isFileProjectManager(userId: string, fileId: string) {
 };
 
 const policies = {
-    "project:view": isProjectMember,
     "project:wide-upload": isProjectMember,
     "project:task-upload": isManagerOrTaskAssignee,
     "project:add-analyst": isProjectManager,
@@ -140,16 +139,20 @@ export async function authorize<A extends Action>(
     ...args: PolicyArgs<A>
 ): Promise<boolean> {
     const user = await getCurrentMember();
+    const policy: Policy = policies[action as PolicyAction];
+
     if (!user) {
         return false;
     };
+    if (action === "member:update") {
+        return policy(user.id, ...args);
+    }
     if (user.role === "eboard") {
         return true;
     };
     if (isEboardOnly(action)) {
         return false;
     };
-    const policy: Policy = policies[action as PolicyAction];
     if (!policy) {
         return false;
     };

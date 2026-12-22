@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileLink } from "@/components/hub/ui";
 import { useState } from "react";
 import { CheckIcon, ChevronDownIcon, FolderOpenIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Avatar } from "@/components/brand";
@@ -334,8 +335,10 @@ function AssigneePicker({ task, toggle }: { task: Task; toggle: (id: string) => 
         <div className="flex flex-wrap items-center gap-1.5">
             {task.assignees.map((id) => (
                 <span key={id} className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-secondary py-0.5 pr-1 pl-0.5 text-[13px]">
-                    <Avatar name={personName(id)} size={22} />
-                    <span className="min-w-0 truncate" title={personName(id)}>{personName(id)}</span>
+                    <ProfileLink id={id} title={personName(id)} className="inline-flex min-w-0 items-center gap-1.5">
+                        <Avatar name={personName(id)} size={22} className="pointer-events-none" />
+                        <span className="min-w-0 truncate">{personName(id)}</span>
+                    </ProfileLink>
                     {canManage && <button type="button" disabled={saving} onClick={() => toggle(id)} aria-label={`Unassign ${personName(id)}`} className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-black/10 hover:text-foreground">
                         <XIcon className="size-3" />
                     </button>}

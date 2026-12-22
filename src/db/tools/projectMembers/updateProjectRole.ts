@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { projectMembers } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 
 type UpdateProjectRoleInput = Pick<
@@ -15,9 +15,10 @@ export async function updateProjectRole(input: UpdateProjectRoleInput): Promise<
         .where(and(
             eq(projectMembers.projectId, input.projectId),
             eq(projectMembers.memberId, input.memberId),
+            isNull(projectMembers.leftAt),
         ))
         .returning();
-    // if the member isn't on this project
+    // if the member isn't on this project now
     if (!updated)
         return {
             ok: false as const,

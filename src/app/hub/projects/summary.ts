@@ -158,9 +158,9 @@ async function open(project: Project) {
         team,
         stage,
         chain: [
-            { label: "Executive director", name: nameOf(sow?.execDirector) },
-            { label: "G/A director", name: nameOf(sow?.directorGa) },
-            { label: "Executive manager", name: nameOf(sow?.execManager) },
+            { label: "Executive director", id: sow?.execDirector ?? null, name: nameOf(sow?.execDirector) },
+            { label: "G/A director", id: sow?.directorGa ?? null, name: nameOf(sow?.directorGa) },
+            { label: "Executive manager", id: sow?.execManager ?? null, name: nameOf(sow?.execManager) },
         ],
     };
 }

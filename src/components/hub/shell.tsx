@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { io } from "next/cache";
 import { LogOutIcon } from "lucide-react";
 import { auth, signOut } from "@/auth";
@@ -58,12 +59,19 @@ async function UserCard() {
     const name = user.name ?? user.email ?? "Member";
 
     return (
-        <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-            <Avatar name={name} size={28} />
-            <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{name}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
-            </span>
+        <div className="flex items-center gap-1 rounded-lg">
+            {/* the person's own profile */}
+            <Link
+                // memberId is set at sign-in; an old session without one lands on the hub
+                href={user.memberId ? `/hub/members/${user.memberId}` : "/hub"}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 transition hover:bg-sidebar-accent"
+            >
+                <Avatar name={name} size={28} />
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{user.email}</span>
+                </span>
+            </Link>
             <form
                 action={async () => {
                     "use server";

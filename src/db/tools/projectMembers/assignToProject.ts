@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { members, projectMembers } from "../../schema";
-import { DrizzleQueryError, inArray } from "drizzle-orm";
+import { DrizzleQueryError, inArray, isNotNull, sql } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 import postgres from "postgres";
 
@@ -24,7 +24,16 @@ export async function assignToProject(input: AssignmentInput[]): Promise<WriteRe
                     res: "not_regular_member" as const
                 };
 
-            const inserted = await tx.insert(projectMembers).values(input).onConflictDoNothing().returning();
+            // the key is (project, member), so someone who left gets their old row back, with
+            // the role asked for now. Someone already on the team is left as they are and
+            // isn't returned, as before
+            const inserted = await tx.insert(projectMembers).values(input)
+                .onConflictDoUpdate({
+                    target: [projectMembers.projectId, projectMembers.memberId],
+                    set: { projectRole: sql`excluded.project_role`, leftAt: null },
+                    setWhere: isNotNull(projectMembers.leftAt),
+                })
+                .returning();
             return {
                 ok: true as const,
                 res: inserted

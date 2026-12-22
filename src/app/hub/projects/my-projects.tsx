@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NotebookPenIcon } from "lucide-react";
+import { ProfileLink } from "@/components/hub/ui";
 import { Avatar, Pill } from "@/components/brand";
 import { cn } from "@/lib/utils";
 import type { listActiveClients } from "@/lib/clients";
@@ -45,12 +46,12 @@ function Title({ id, name, client }: { id: string; name: string; client: string 
     );
 }
 
-function Person({ name }: { name: string }) {
+function Person({ id, name }: { id: string; name: string }) {
     return (
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <Avatar name={name} size={20} />
+        <ProfileLink id={id} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Avatar name={name} size={20} className="pointer-events-none" />
             {name}
-        </span>
+        </ProfileLink>
     );
 }
 
@@ -75,10 +76,10 @@ function Panel({ p, client, memberId, today }: { p: OngoingSummary; client: stri
             ["Client contact", <ContactFact key="cc" p={p} today={today} />],
         ] satisfies [string, React.ReactNode][] : [
             ["Next due", p.next ? `${p.next.title}, ${fmtShort(p.next.end)}` : "All done"],
-            ["Project manager", p.pm ? <Person name={p.pm.name} /> : "No PM yet"],
+            ["Project manager", p.pm ? <Person id={p.pm.memberId} name={p.pm.name} /> : "No PM yet"],
         ] satisfies [string, React.ReactNode][]),
         ["Analysts", analysts.length
-            ? <span className="flex flex-wrap gap-x-4 gap-y-1">{analysts.map((a) => <Person key={a.memberId} name={a.name} />)}</span>
+            ? <span className="flex flex-wrap gap-x-4 gap-y-1">{analysts.map((a) => <Person key={a.memberId} id={a.memberId} name={a.name} />)}</span>
             : "Nobody yet"],
     ];
 
@@ -198,7 +199,7 @@ function OpenPanel({ p, client, memberId }: { p: OpenSummary; client: string; me
                 {p.pm?.memberId === memberId ? (
                     <TeamPopover team={p.team} chain={p.chain} />
                 ) : p.pm ? (
-                    <><span className="text-muted-foreground">led by</span><Person name={p.pm.name} /></>
+                    <><span className="text-muted-foreground">led by</span><Person id={p.pm.memberId} name={p.pm.name} /></>
                 ) : (
                     <span className="text-muted-foreground">No lead yet</span>
                 )}

@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { members, milestoneDeliverables, projectMembers, sow, sowMilestones } from "../../schema";
-import { and, countDistinct, eq, inArray, sql } from "drizzle-orm";
+import { and, countDistinct, eq, inArray, sql, isNull } from "drizzle-orm";
 import type { WriteRes } from "../types/writeRes";
 
 type MarkSowReadyInput = Pick<typeof sow.$inferSelect, "projectId">;
@@ -59,6 +59,7 @@ export async function markSowReady(input: MarkSowReadyInput): Promise<WriteRes> 
             .where(and(
                 eq(projectMembers.projectId, input.projectId),
                 eq(projectMembers.projectRole, "manager"),
+                isNull(projectMembers.leftAt),
             ))
             .limit(1)
             .for("share");
