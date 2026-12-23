@@ -1,7 +1,7 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageContainer, PageHeader } from "@/components/hub/ui";
-import { getCurrentMember } from "@/lib/auth";
+import { WelcomeCoverReady } from "@/components/welcome-cover";
+import { requireMember } from "@/lib/auth";
 import { getMember, listMembers } from "@/lib/members";
 import { listActiveProjects } from "@/lib/projects";
 import { latestStartedTerm } from "@/lib/terms";
@@ -19,14 +19,14 @@ export default function HubPage() {
     return (
         <Suspense fallback={<HomeSkeleton />}>
             <HomeContent />
+            <WelcomeCoverReady />
         </Suspense>
     );
 }
 
 async function HomeContent() {
     // first: it marks the rest as request-time, so new Date() below is allowed
-    const viewer = await getCurrentMember();
-    if (!viewer) redirect("/login");
+    const viewer = await requireMember();
 
     const now = new Date();
     const today = nyDay(now);

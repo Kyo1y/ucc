@@ -6,7 +6,7 @@ import type { WriteRes } from "../types/writeRes";
 import postgres from "postgres";
 
 type UpdateMemberInput = Pick<typeof members.$inferSelect, "id">
-    & Partial<Pick<typeof members.$inferInsert, "name" | "email" | "phone" | "role" | "status" | "googleSub" | "googlePermissionId" | "majors" | "classYear">>;
+    & Partial<Pick<typeof members.$inferInsert, "name" | "email" | "phone" | "role" | "status" | "googleSub" | "googlePermissionId" | "majors" | "classYear" | "onboardedAt">>;
 
 export async function updateMember(input: UpdateMemberInput): Promise<WriteRes> {
     const { id, email, ...fields } = input;

@@ -2,6 +2,8 @@ import { expect, test, vi, describe, beforeEach, type Mock } from "vitest";
 import type { Session } from "next-auth";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
+// the real one throws too, which is what stops the page
+vi.mock("next/navigation", () => ({ redirect: vi.fn((to: string) => { throw new Error(`redirect ${to}`); }) }));
 vi.mock("@/db/tools/members/selectMember", () => ({ selectMember: vi.fn() }));
 vi.mock("@/db/tools/files/selectFile", () => ({ selectFile: vi.fn() }));
 vi.mock("@/lib/projects", () => ({ getMemberProjectIds: vi.fn() }));
@@ -11,7 +13,7 @@ vi.mock("@/lib/files", () => ({ getUserFiles: vi.fn() }));
 import { auth } from "@/auth";
 import { selectMember } from "@/db/tools/members/selectMember";
 import { getMemberProjectIds } from "@/lib/projects";
-import { ACTIONS, EBOARD_ONLY, authorize } from "./auth";
+import { ACTIONS, EBOARD_ONLY, authorize, requireMember } from "./auth";
 import { getAssignedTasks } from "@/lib/taskAssignments";
 import { selectFile } from "@/db/tools/files/selectFile";
 import { getUserFiles } from "./files";
@@ -24,10 +26,10 @@ function loggedInAs(memberId: string) {
     mockAuth.mockResolvedValue({ user: { memberId }, expires: "" } as Session);
 };
 
-function memberIs(overrides: { role?: string; status?: string } = {}) {
+function memberIs(overrides: { role?: string; status?: string; onboardedAt?: Date } = {}) {
     vi.mocked(selectMember).mockResolvedValue({
         ok: true,
-        res: { id: USER, role: "member", status: "active", ...overrides }
+        res: { id: USER, role: "member", status: "active", phone: null, majors: [], classYear: null, onboardedAt: null, ...overrides }
     });
 };
 
@@ -279,5 +281,21 @@ describe("coverage", () => {
 
     test("denies an action that doesn't exist", async () => {
         expect(await authorize("project:nope" as never)).toBe(false);
+    });
+});
+
+describe("requireMember", () => {
+    test("sends a signed-out visitor to sign in", async () => {
+        mockAuth.mockResolvedValue(null);
+        await expect(requireMember()).rejects.toThrow("redirect /login");
+    });
+
+    test("sends a member who hasn't onboarded to /welcome", async () => {
+        await expect(requireMember()).rejects.toThrow("redirect /welcome");
+    });
+
+    test("returns an onboarded member", async () => {
+        memberIs({ onboardedAt: new Date() });
+        expect(await requireMember()).toEqual({ id: USER, role: "member", onboarding: "done" });
     });
 });

@@ -1,5 +1,5 @@
-import { notFound, redirect } from "next/navigation";
-import { getCurrentMember } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { requireMember } from "@/lib/auth";
 import { listActiveClients } from "@/lib/clients";
 import { listMembers } from "@/lib/members";
 import { listProjectMembers, listAllProjects } from "@/lib/projects";
@@ -28,8 +28,7 @@ function fileKind(mime: string | null, name: string): FileKind {
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export async function Ongoing({ project, searchParams }: { project: Project; searchParams: SearchParams }) {
-    const member = await getCurrentMember();
-    if (!member) redirect("/login");
+    const member = await requireMember();
     const query = await searchParams;
     const one = (v: string | string[] | undefined) => typeof v === "string" ? v : null;
 

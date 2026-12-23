@@ -25,7 +25,7 @@ function withMember(fields: Partial<Row> = {}) {
 
 beforeEach(() => {
     vi.mocked(authorize).mockResolvedValue(true);
-    vi.mocked(getCurrentMember).mockResolvedValue({ id: viewerId, role: "eboard" });
+    vi.mocked(getCurrentMember).mockResolvedValue({ id: viewerId, role: "eboard", onboarding: "done" });
     withMember();
     vi.mocked(updateMember).mockResolvedValue({ ok: true, res: { member: base, removedFrom: [] } });
     vi.mocked(deleteMember).mockResolvedValue({ ok: true, res: base });
@@ -45,7 +45,7 @@ test("every action is e-board only", async () => {
 });
 
 test("no one can use the menu on themselves", async () => {
-    vi.mocked(getCurrentMember).mockResolvedValue({ id: memberId, role: "eboard" });
+    vi.mocked(getCurrentMember).mockResolvedValue({ id: memberId, role: "eboard", onboarding: "done" });
 
     expect(await changeMemberRoleAction({ memberId, role: "member" })).toEqual({ ok: false, res: "self" });
     expect(await setMemberDisabledAction({ memberId, disabled: true })).toEqual({ ok: false, res: "self" });

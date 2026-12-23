@@ -1,5 +1,5 @@
-import { notFound, redirect } from "next/navigation";
-import { authorize, getCurrentMember } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { authorize, requireMember } from "@/lib/auth";
 import { listActiveClients } from "@/lib/clients";
 import { listMembers } from "@/lib/members";
 import { listProjectFiles } from "@/lib/files";
@@ -11,7 +11,7 @@ type Props = { projectId: string; projectName: string; clientId: string; started
 
 // loads everything the SOW shows; the editor is read-only for anyone who can't edit
 export async function Sow({ projectId, projectName, clientId, started = false }: Props) {
-    if (started && !(await getCurrentMember())) redirect("/login");
+    await requireMember();
     const [canEdit, isEboard, sow, milestones, deliverables, clients, team, members, files] = await Promise.all([
         authorize("project:sow", projectId),
         authorize("project:create"),

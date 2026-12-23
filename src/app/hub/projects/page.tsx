@@ -5,7 +5,7 @@ import { listMembers } from "@/lib/members";
 import { listActiveProjects, listAllProjects, listProjectMembers } from "@/lib/projects";
 import { listProjectTerms } from "@/lib/terms";
 import { getTermName } from "@/db/tools/terms/createTerm";
-import { getCurrentMember } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { nyDay } from "@/domain/checkIns";
 import { EboardTable } from "./eboard-table";
 import { MyProjects } from "./my-projects";
@@ -14,7 +14,6 @@ import { ProjectsSkeleton } from "./skeleton";
 import { plural, summarize } from "./summary";
 import { CreateProjectDialog } from "./create-project-dialog";
 import { CompletedProjects, type CompletedProject } from "./completed-projects";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -28,8 +27,7 @@ export default function ProjectsPage() {
 }
 
 async function ProjectsContent() {
-    const member = await getCurrentMember();
-    if (!member) redirect("/login");
+    const member = await requireMember();
 
     const isEboard = member.role === "eboard";
     const today = nyDay(new Date());

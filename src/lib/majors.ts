@@ -52,6 +52,8 @@ export const UNION_MAJORS = [
     "Spanish and Hispanic Studies",
     "Studio Fine Arts",
     "Theater",
+    // not a major: for students who haven't picked one yet
+    "Undeclared",
 ] as const;
 
 export type UnionMajor = (typeof UNION_MAJORS)[number];

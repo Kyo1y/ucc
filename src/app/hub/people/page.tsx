@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageContainer, PageHeader } from "@/components/hub/ui";
-import { getCurrentMember } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { listDisabledMembers, listMembers } from "@/lib/members";
 import { listActiveProjects, listProjectMembers } from "@/lib/projects";
 import { plural } from "../projects/summary";
@@ -21,8 +20,7 @@ export default function PeoplePage() {
 }
 
 async function PeopleContent() {
-    const viewer = await getCurrentMember();
-    if (!viewer) redirect("/login");
+    const viewer = await requireMember();
 
     // built from the cached loaders the projects page uses, so assigning someone,
     // taking them off a project or editing a profile already clears what this reads

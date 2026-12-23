@@ -193,3 +193,65 @@
     transition: none !important;
   }
 }
+
+/* ---- the cover between the onboarding and the hub (components/welcome-cover.tsx) ----
+   Plays once per person and, by choice, also under Reduce Motion, so it stays out of
+   the media query above. The times match COVER_MS in lib/welcomeCover.ts. */
+
+/* phones and tablets: up from the bottom, where the button is; the garnet panel is on
+   top there and has often scrolled away */
+.welcome-cover {
+  animation: cover-rise 390ms cubic-bezier(0.65, 0, 0.15, 1) both;
+}
+/* lg, where the panel moves to the left: it widens from the panel's own edge */
+@media (min-width: 64rem) {
+  .welcome-cover {
+    animation-name: cover-widen;
+  }
+}
+.welcome-cover[data-phase="out"] {
+  animation: cover-lift 440ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+@keyframes cover-rise {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+/* the panel is 1fr of 1fr + 1.2fr, so 54.55% of the width is to its right */
+@keyframes cover-widen {
+  from { clip-path: inset(0 54.55% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes cover-lift {
+  from { clip-path: inset(0); }
+  to { clip-path: inset(0 0 100% 0); }
+}
+
+.welcome-cover :is(.base, .pillar, .roof) {
+  transform-box: fill-box;
+  animation: 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.welcome-cover .base { transform-origin: center; animation-name: cover-base; animation-delay: 180ms; }
+.welcome-cover .pillar { transform-origin: bottom; animation-name: cover-pillar; animation-delay: 260ms; }
+.welcome-cover .pillar + .pillar { animation-delay: 325ms; }
+.welcome-cover .pillar + .pillar + .pillar { animation-delay: 390ms; }
+.welcome-cover .roof { animation-name: cover-roof; animation-delay: 470ms; }
+.welcome-cover .words { animation: reveal 325ms cubic-bezier(0.2, 0.7, 0.2, 1) 390ms both; }
+@keyframes cover-base { from { transform: scaleX(0); } }
+@keyframes cover-pillar { from { transform: scaleY(0); } }
+@keyframes cover-roof { from { opacity: 0; transform: translateY(-5px); } }
+
+/* the hub's blocks hold still behind the cover, then ease in as it lifts */
+html[data-cover="in"] .reveal {
+  animation: none;
+}
+html[data-cover="out"] .reveal {
+  animation: reveal 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* the hub zooms the whole page (see --hub-scale) while the cover is up; undo it here so
+   the logo doesn't jump */
+@media (min-width: 80rem) {
+  html:has(#hub-sidebar) .welcome-cover-inner {
+    zoom: 0.8;
+  }
+}

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageContainer } from "@/components/hub/ui";
-import { getCurrentMember } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { getMember } from "@/lib/members";
 import { getProfile } from "@/lib/profile";
-import { classYearOptions } from "@/domain/classYear";
 import { nyDay } from "@/domain/checkIns";
 import { Profile, type Viewer } from "./profile";
 import { ProfileSkeleton } from "./skeleton";
@@ -27,8 +26,7 @@ export default function MemberPage({ params }: Props) {
 
 async function MemberContent({ params }: Props) {
     // first: it marks the rest as request-time, and getProfile reads today's date
-    const viewer = await getCurrentMember();
-    if (!viewer) redirect("/login");
+    const viewer = await requireMember();
 
     const { memberId } = await params;
     const profile = await getProfile(memberId);
@@ -38,13 +36,10 @@ async function MemberContent({ params }: Props) {
     // signs the fallback invite draft the e-board can send by hand
     const viewerName = (await getMember(viewer.id))?.name ?? "";
     const as: Viewer = viewer.id === member.id ? "self" : viewer.role === "eboard" ? "eboard" : "member";
-    // a past year (an alumnus, say) stays pickable for whoever already has it
-    const years = classYearOptions(new Date());
-    if (member.classYear && !years.includes(member.classYear)) years.unshift(member.classYear);
 
     return (
         <PageContainer>
-            <Profile profile={profile.res} joined={nyDay(member.createdAt)} viewer={as} viewerName={viewerName} classYears={years} />
+            <Profile profile={profile.res} joined={nyDay(member.createdAt)} viewer={as} viewerName={viewerName} />
         </PageContainer>
     );
 }

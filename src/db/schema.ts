@@ -37,6 +37,8 @@ export const members = pgTable("members", {
     // names from UNION_MAJORS in src/lib/majors.ts, checked in code; first is the primary major
     majors: text("majors").array().notNull().default(sql`'{}'::text[]`),
     classYear: integer("class_year"),
+    // when they finished or skipped the first sign-in onboarding; null sends them to /welcome
+    onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
 },
 (t) => [
     uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),

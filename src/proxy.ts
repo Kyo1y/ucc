@@ -8,5 +8,5 @@ export default auth((req) => {
 });
 
 export const config = {
-    matcher: ["/hub/:path*"],
+    matcher: ["/hub/:path*", "/welcome"],
 };

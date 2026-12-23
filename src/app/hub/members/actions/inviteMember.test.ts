@@ -20,7 +20,7 @@ const input = { name: "  Ada Lovelace ", email: " Ada@Example.com ", role: "memb
 beforeEach(() => {
     vi.stubEnv("APP_URL", "https://unioncc.app");
     vi.mocked(authorize).mockResolvedValue(true);
-    vi.mocked(getCurrentMember).mockResolvedValue({ id: inviterId, role: "eboard" });
+    vi.mocked(getCurrentMember).mockResolvedValue({ id: inviterId, role: "eboard", onboarding: "done" });
     vi.mocked(getMember).mockResolvedValue({ id: inviterId, name: "Grace Hopper" } as Awaited<ReturnType<typeof getMember>>);
     vi.mocked(addMember).mockResolvedValue({ ok: true, res: { id: memberId } });
     vi.mocked(sendEmail).mockResolvedValue({ ok: true, res: { id: "email-id" } });

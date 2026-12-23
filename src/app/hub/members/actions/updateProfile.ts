@@ -5,27 +5,14 @@ import { updateTag } from "next/cache";
 import { authorize } from "@/lib/auth";
 import { getMemberProjectIds } from "@/lib/projects";
 import { updateMember } from "@/db/tools/members/updateMember";
-import { UNION_MAJORS } from "@/lib/majors";
-import { parsePhone } from "@/domain/phone";
-import { isClassYear } from "@/domain/classYear";
+import { zMajors, zOptionalClassYear, zPhone } from "@/lib/profileFields";
 import type { members } from "@/db/schema";
 
-// messages are codes; the form turns them into words
 const zUpdateProfile = z.object({
     memberId: z.uuid(),
-    // parsePhone looks at the string exactly as it arrived, then hands back the digits
-    phone: z.string().transform((raw, ctx) => {
-        const phone = parsePhone(raw);
-        if (!phone.ok) {
-            ctx.addIssue({ code: "custom", message: phone.res });
-            return z.NEVER;
-        }
-        return phone.res;
-    }),
-    majors: z.array(z.enum(UNION_MAJORS, "major_not_listed"))
-        .max(2, "too_many_majors")
-        .refine((m) => new Set(m).size === m.length, "major_repeated"),
-    classYear: z.number().refine((y) => isClassYear(y, new Date()), "class_year_invalid").nullable(),
+    phone: zPhone,
+    majors: zMajors,
+    classYear: zOptionalClassYear,
 });
 
 export type UpdateProfileInput = z.input<typeof zUpdateProfile>;

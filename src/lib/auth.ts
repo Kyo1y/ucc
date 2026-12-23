@@ -5,10 +5,12 @@ import { getMemberProjectIds } from "./projects";
 import { getAssignedTasks } from "./taskAssignments";
 import { getUserFiles } from "./files";
 import { io } from "next/cache";
+import { redirect } from "next/navigation";
 import { cache } from "react";
+import { onboardingStep, type OnboardingStep } from "@/domain/onboarding";
 import type { members } from "@/db/schema";
 
-type CurrentMember = Pick<typeof members.$inferSelect, "id" | "role">;
+type CurrentMember = Pick<typeof members.$inferSelect, "id" | "role"> & { onboarding: OnboardingStep };
 
 // Request-scoped lookup shared by Server Components and authorize.
 export const getCurrentMember = cache(async (): Promise<CurrentMember | null> => {
@@ -19,8 +21,17 @@ export const getCurrentMember = cache(async (): Promise<CurrentMember | null> =>
     const member = await selectMember({ id: memberId });
     if (!member.ok || member.res.status !== "active") return null;
 
-    return { id: member.res.id, role: member.res.role };
+    return { id: member.res.id, role: member.res.role, onboarding: onboardingStep(member.res) };
 });
+
+// what every hub page starts with: the signed-in member, or a redirect to sign in or
+// to finish onboarding
+export async function requireMember(): Promise<CurrentMember> {
+    const member = await getCurrentMember();
+    if (!member) redirect("/login");
+    if (member.onboarding !== "done") redirect("/welcome");
+    return member;
+}
 
 async function getProjectRole(userId: string, projectId: string) {
     const memberships = await getMemberProjectIds(userId);

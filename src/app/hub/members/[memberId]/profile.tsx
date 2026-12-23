@@ -2,23 +2,20 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Combobox } from "@base-ui/react/combobox";
 import {
-    CalendarIcon, CheckIcon, ChevronDownIcon, CircleCheckBigIcon, FileCheck2Icon, FlagIcon,
-    MailIcon, PencilIcon, PhoneIcon, SendIcon, StoreIcon, XIcon, type LucideIcon,
+    CalendarIcon, CircleCheckBigIcon, FileCheck2Icon, FlagIcon,
+    MailIcon, PencilIcon, PhoneIcon, SendIcon, StoreIcon, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Pill, type Tone } from "@/components/brand";
-import { Empty, FIELD, PrimaryButton } from "@/components/hub/ui";
+import { ClassYearField, MajorFields, PhoneField, pickedMajors, type MajorPair } from "@/components/hub/profile-fields";
+import { Empty, PrimaryButton } from "@/components/hub/ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { UNION_MAJORS } from "@/lib/majors";
 import type { Profile as ProfileData, ProfileProject, ProfileRole } from "@/lib/profile";
-import { fmtPhone, parsePhone, PHONE_JUNK, type PhoneError } from "@/domain/phone";
+import { fmtPhone } from "@/domain/phone";
+import { fieldError } from "@/domain/profileErrors";
 import { fmtLong } from "../../projects/[projectId]/_sow/dates";
 import { updateProfileAction } from "../actions/updateProfile";
 import { resendInviteAction } from "../actions/resendInvite";
@@ -50,9 +47,9 @@ const STATUS: Record<ProfileProject["status"], { label: string; tone: Tone; rank
 };
 
 // viewerName: the signed-in person, who signs the fallback invite draft
-type Props = { profile: ProfileData; joined: string; viewer: Viewer; viewerName: string; classYears: number[] };
+type Props = { profile: ProfileData; joined: string; viewer: Viewer; viewerName: string };
 
-export function Profile({ profile, joined, viewer, viewerName, classYears }: Props) {
+export function Profile({ profile, joined, viewer, viewerName }: Props) {
     const { member, projects, weeks } = profile;
     const [editing, setEditing] = useState(false);
     // only the person edits their own profile; member:update checks the same
@@ -116,7 +113,7 @@ export function Profile({ profile, joined, viewer, viewerName, classYears }: Pro
                             <DialogTitle className="text-[22px] font-semibold tracking-tight">Edit profile</DialogTitle>
                             <DialogDescription className="text-[14px]">{member.name}, {member.email}</DialogDescription>
                         </DialogHeader>
-                        <EditForm member={member} classYears={classYears} onSaved={() => setEditing(false)} />
+                        <EditForm member={member} onSaved={() => setEditing(false)} />
                     </DialogContent>
                 </Dialog>
             )}
@@ -426,47 +423,24 @@ function ProjectRow({ project: p }: { project: ProfileProject }) {
 
 // ---- edit ----
 
-const FORM_LABEL = "text-[13px] font-medium text-muted-foreground";
-
-// the action's codes, in words
-const FIELD_ERRORS: Record<PhoneError | (string & {}), string> = {
-    phone_missing: "Add a phone number",
-    phone_invalid: "Enter a 10-digit US number, like (518) 555-0100",
-    major_not_listed: "Pick your majors from the list",
-    too_many_majors: "Pick at most two majors",
-    major_repeated: "Pick two different majors",
-    class_year_invalid: "Pick a class year from the list",
-};
 const ERRORS = {
     unauthorized: "You can only edit your own profile.",
     member_not_found: "Your profile couldn't be found. Try reloading the page.",
 } as const;
 
 // lives inside DialogContent, which unmounts on close, so each opening starts fresh
-function EditForm({ member, classYears, onSaved }: { member: Member; classYears: number[]; onSaved: () => void }) {
-    const [first, setFirst] = useState<string | null>(member.majors[0] ?? null);
-    const [second, setSecond] = useState<string | null>(member.majors[1] ?? null);
-    const [year, setYear] = useState<string | null>(member.classYear ? String(member.classYear) : null);
+function EditForm({ member, onSaved }: { member: Member; onSaved: () => void }) {
+    const [majors, setMajors] = useState<MajorPair>([member.majors[0] ?? null, member.majors[1] ?? null]);
+    const [year, setYear] = useState(member.classYear ? String(member.classYear) : "");
     const [phone, setPhone] = useState(member.phone ? fmtPhone(member.phone) : "");
     const [errors, setErrors] = useState<Partial<Record<"phone" | "majors" | "classYear", string>>>({});
     const [pending, startTransition] = useTransition();
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        // the same check the action runs, for an answer before the round trip
-        const parsed = parsePhone(phone);
-        if (!parsed.ok) {
-            setErrors({ phone: FIELD_ERRORS[parsed.res] });
-            return;
-        }
         startTransition(async () => {
-            // the raw field goes to the action, which checks it again on its own
-            const result = await updateProfileAction({
-                memberId: member.id,
-                phone,
-                majors: [first, second].filter((m) => m !== null) as UpdateMajors,
-                classYear: year ? Number(year) : null,
-            });
+            // the raw fields go to the action, which checks them
+            const result = await updateProfileAction({ memberId: member.id, phone, majors: pickedMajors(majors), classYear: year });
             if (result.ok) {
                 toast("Profile saved");
                 onSaved();
@@ -477,119 +451,37 @@ function EditForm({ member, classYears, onSaved }: { member: Member; classYears:
                 return;
             }
             const res = result.res;
-            const word = (codes?: string[]) => (codes?.[0] ? FIELD_ERRORS[codes[0]] ?? codes[0] : undefined);
-            setErrors({ phone: word(res.phone), majors: word(res.majors), classYear: word(res.classYear) });
+            setErrors({ phone: fieldError(res.phone), majors: fieldError(res.majors), classYear: fieldError(res.classYear) });
         });
     }
 
     return (
-        <form onSubmit={submit} className="flex flex-col gap-4">
-            <MajorPicker
-                id="major"
-                label="Major"
-                placeholder="Search majors"
-                value={first}
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <MajorFields
+                value={majors}
                 onChange={(v) => {
-                    setFirst(v);
-                    setErrors((e) => ({ ...e, majors: undefined }));
+                    setMajors(v);
+                    setErrors((er) => ({ ...er, majors: undefined }));
                 }}
-                options={UNION_MAJORS.filter((m) => m !== second)}
-            />
-            <MajorPicker
-                id="second-major"
-                label="Second major (optional)"
-                placeholder="Search majors"
-                value={second}
-                onChange={(v) => {
-                    setSecond(v);
-                    setErrors((e) => ({ ...e, majors: undefined }));
-                }}
-                options={UNION_MAJORS.filter((m) => m !== first)}
                 error={errors.majors}
             />
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor="class-year" className={FORM_LABEL}>Class year</Label>
-                <Select value={year} onValueChange={(v) => setYear(v as string | null)}>
-                    <SelectTrigger id="class-year" className={`w-full ${FIELD} data-[size=default]:h-11`} aria-invalid={!!errors.classYear}>
-                        <SelectValue placeholder="Pick a year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {classYears.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-                    </SelectContent>
-                </Select>
-                {errors.classYear && <p className="text-[13px] text-destructive">{errors.classYear}</p>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor="phone" className={FORM_LABEL}>Phone</Label>
-                <Input
-                    id="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel-national"
-                    className={FIELD}
-                    value={phone}
-                    // typing only: anything that isn't a phone character never makes it into the field
-                    onChange={(e) => {
-                        setPhone(e.target.value.replace(PHONE_JUNK, ""));
-                        setErrors((er) => ({ ...er, phone: undefined }));
-                    }}
-                    placeholder="(518) 555-0100"
-                    aria-invalid={!!errors.phone}
-                    aria-describedby={errors.phone ? "phone-error" : undefined}
-                />
-                {errors.phone && <p id="phone-error" className="text-[13px] text-destructive">{errors.phone}</p>}
-            </div>
+            <ClassYearField
+                value={year}
+                onChange={(v) => {
+                    setYear(v);
+                    setErrors((er) => ({ ...er, classYear: undefined }));
+                }}
+                error={errors.classYear}
+            />
+            <PhoneField
+                value={phone}
+                onChange={(v) => {
+                    setPhone(v);
+                    setErrors((er) => ({ ...er, phone: undefined }));
+                }}
+                error={errors.phone}
+            />
             <PrimaryButton type="submit" disabled={pending} className="mt-2 w-full">{pending ? "Saving…" : "Save"}</PrimaryButton>
         </form>
-    );
-}
-
-type UpdateMajors = Parameters<typeof updateProfileAction>[0]["majors"];
-
-// type to narrow the list, or open it and scroll; the clear button empties it
-function MajorPicker({ id, label, placeholder, value, onChange, options, error }: {
-    id: string; label: string; placeholder: string; value: string | null; onChange: (v: string | null) => void; options: readonly string[]; error?: string;
-}) {
-    return (
-        <div className="flex flex-col gap-1.5">
-            <Label htmlFor={id} className={FORM_LABEL}>{label}</Label>
-            <Combobox.Root items={options} value={value} onValueChange={(v) => onChange(v as string | null)} autoHighlight>
-                <Combobox.InputGroup className="relative">
-                    <Combobox.Input id={id} placeholder={placeholder} aria-invalid={!!error} className="field pr-16" />
-                    <div className="absolute inset-y-0 right-2 flex items-center gap-0.5 text-muted-foreground">
-                        <Combobox.Clear aria-label={`Clear ${label.toLowerCase()}`} className="flex size-7 items-center justify-center rounded-md transition hover:text-foreground">
-                            <XIcon className="size-3.5" />
-                        </Combobox.Clear>
-                        <Combobox.Trigger aria-label={`Show ${label.toLowerCase()} list`} className="flex size-7 items-center justify-center rounded-md transition hover:text-foreground">
-                            <ChevronDownIcon className="size-4" />
-                        </Combobox.Trigger>
-                    </div>
-                </Combobox.InputGroup>
-                <Combobox.Portal>
-                    <Combobox.Positioner className="isolate z-50 outline-none" sideOffset={6}>
-                        <Combobox.Popup className="w-(--anchor-width) max-w-(--available-width) origin-(--transform-origin) rounded-xl bg-popover p-1.5 text-popover-foreground shadow-xl ring-1 ring-black/[0.08] transition-[scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-                            <Combobox.Empty>
-                                <p className="px-2.5 py-2 text-[14px] text-muted-foreground">No major matches that</p>
-                            </Combobox.Empty>
-                            <Combobox.List className="max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain outline-0 data-empty:hidden">
-                                {(item: string) => (
-                                    <Combobox.Item
-                                        key={item}
-                                        value={item}
-                                        className="relative flex cursor-pointer items-center rounded-lg py-2 pr-8 pl-2.5 text-[14px] outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                                    >
-                                        <span className="min-w-0 flex-1">{item}</span>
-                                        <Combobox.ItemIndicator className="absolute right-2 flex size-4 items-center justify-center">
-                                            <CheckIcon className="size-4" />
-                                        </Combobox.ItemIndicator>
-                                    </Combobox.Item>
-                                )}
-                            </Combobox.List>
-                        </Combobox.Popup>
-                    </Combobox.Positioner>
-                </Combobox.Portal>
-            </Combobox.Root>
-            {error && <p className="text-[13px] text-destructive">{error}</p>}
-        </div>
     );
 }
