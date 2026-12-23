@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { SearchIcon } from "lucide-react";
 import { Avatar, Pill } from "@/components/brand";
+import { leavingPeople } from "@/components/hub/back-to-people";
 import { Empty } from "@/components/hub/ui";
 import { cn } from "@/lib/utils";
 import { PersonMenu } from "./person-menu";
@@ -137,7 +138,9 @@ function PersonCard({ person: p, manage }: { person: Person; manage: boolean }) 
                 <div className={cn(card, "opacity-70")}>{body}</div>
             ) : (
                 <Link
-                    href={`/hub/members/${p.id}`}
+                    // from: the profile shows a way back here
+                    href={`/hub/members/${p.id}?from=people`}
+                    onClick={leavingPeople}
                     className={cn(card, "transition outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary")}
                 >
                     {body}

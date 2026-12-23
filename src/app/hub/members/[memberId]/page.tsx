@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BackToPeople } from "@/components/hub/back-to-people";
 import { PageContainer } from "@/components/hub/ui";
 import { requireMember } from "@/lib/auth";
 import { getMember } from "@/lib/members";
@@ -9,26 +10,29 @@ import { nyDay } from "@/domain/checkIns";
 import { Profile, type Viewer } from "./profile";
 import { ProfileSkeleton } from "./skeleton";
 
-type Props = { params: Promise<{ memberId: string }> };
+type Props = {
+    params: Promise<{ memberId: string }>;
+    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const member = await getMember((await params).memberId);
     return { title: member?.name ?? "Profile" };
 }
 
-export default function MemberPage({ params }: Props) {
+export default function MemberPage({ params, searchParams }: Props) {
     return (
         <Suspense fallback={<ProfileSkeleton />}>
-            <MemberContent params={params} />
+            <MemberContent params={params} searchParams={searchParams} />
         </Suspense>
     );
 }
 
-async function MemberContent({ params }: Props) {
+async function MemberContent({ params, searchParams }: Props) {
     // first: it marks the rest as request-time, and getProfile reads today's date
     const viewer = await requireMember();
 
-    const { memberId } = await params;
+    const [{ memberId }, { from }] = await Promise.all([params, searchParams]);
     const profile = await getProfile(memberId);
     if (!profile.ok) notFound();
 
@@ -39,6 +43,7 @@ async function MemberContent({ params }: Props) {
 
     return (
         <PageContainer>
+            {from === "people" && <BackToPeople />}
             <Profile profile={profile.res} joined={nyDay(member.createdAt)} viewer={as} viewerName={viewerName} />
         </PageContainer>
     );
