@@ -6,6 +6,7 @@ import { SearchIcon } from "lucide-react";
 import { Avatar, Pill } from "@/components/brand";
 import { Empty } from "@/components/hub/ui";
 import { cn } from "@/lib/utils";
+import { PersonMenu } from "./person-menu";
 
 export type Person = {
     id: string;
@@ -14,6 +15,8 @@ export type Person = {
     role: "member" | "eboard" | "alumni";
     // hasn't signed in yet
     invited: boolean;
+    // can't sign in; only the e-board is sent these, for the Disabled tab
+    disabled: boolean;
     majors: string[];
     classYear: number | null;
     // names of the open or ongoing projects they lead / are an analyst on
@@ -28,19 +31,30 @@ const FILTERS = [
     { id: "pms", label: "Current PMs", test: (p: Person) => p.leads.length > 0 },
     { id: "analysts", label: "Current analysts", test: (p: Person) => p.analystOn.length > 0 },
     { id: "alumni", label: "Alumni", test: (p: Person) => p.role === "alumni" },
+    // e-board only: the page sends disabled people to no one else
+    { id: "disabled", label: "Disabled", test: () => true },
 ] as const;
 
 type FilterId = (typeof FILTERS)[number]["id"];
 
 // Everyone in UCC as cards that open their profile. The filter lives in state, not
-// the URL, so a reload starts back at All members
-export function PeopleList({ people }: { people: Person[] }) {
+// the URL, so a reload starts back at All members. managerId: the signed-in e-board
+// member, who gets a menu on every other card; null for everyone else
+export function PeopleList({ people, managerId }: { people: Person[]; managerId: string | null }) {
     const [filter, setFilter] = useState<FilterId>("all");
     const [query, setQuery] = useState("");
 
-    const test = FILTERS.find((f) => f.id === filter)!.test;
+    // disabled people only show in their own tab, and the tab only if there's anyone in it
+    const listed = people.filter((p) => !p.disabled);
+    const disabled = people.filter((p) => p.disabled);
+    const filters = FILTERS.filter((f) => f.id !== "disabled" || disabled.length > 0);
+    const pool = (id: FilterId) => (id === "disabled" ? disabled : listed);
+    // the last disabled person was enabled while their tab was open
+    const current = filters.some((f) => f.id === filter) ? filter : "all";
+
+    const test = FILTERS.find((f) => f.id === current)!.test;
     const term = query.trim().toLowerCase();
-    const shown = people
+    const shown = pool(current)
         .filter(test)
         .filter((p) => !term || [p.name, p.email, ...p.majors].some((s) => s.toLowerCase().includes(term)));
 
@@ -58,20 +72,21 @@ export function PeopleList({ people }: { people: Person[] }) {
                         className="h-11 w-full rounded-xl bg-secondary pr-3.5 pl-10 text-[15px] outline-none placeholder:text-muted-foreground focus:bg-white focus:ring-1 focus:ring-primary"
                     />
                 </label>
-                <div role="group" aria-label="Filter people" className="inline-flex flex-wrap rounded-full bg-secondary p-1 text-[13px]">
-                    {FILTERS.map((f) => (
+                {/* one row that scrolls sideways when it doesn't fit, instead of wrapping inside the pill */}
+                <div role="group" aria-label="Filter people" className="flex max-w-full overflow-x-auto rounded-full bg-secondary p-1 text-[13px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {filters.map((f) => (
                         <button
                             key={f.id}
                             type="button"
-                            aria-pressed={filter === f.id}
+                            aria-pressed={current === f.id}
                             onClick={() => setFilter(f.id)}
                             className={cn(
-                                "rounded-full px-3.5 py-1.5 font-medium whitespace-nowrap text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
-                                filter === f.id && "bg-white text-foreground shadow-sm",
+                                "shrink-0 rounded-full px-3.5 py-1.5 font-medium whitespace-nowrap text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                                current === f.id && "bg-white text-foreground shadow-sm",
                             )}
                         >
                             {f.label}
-                            <span className="ml-1.5 text-muted-foreground tabular-nums">{people.filter(f.test).length}</span>
+                            <span className="ml-1.5 text-muted-foreground tabular-nums">{pool(f.id).filter(f.test).length}</span>
                         </button>
                     ))}
                 </div>
@@ -79,7 +94,7 @@ export function PeopleList({ people }: { people: Person[] }) {
 
             {shown.length ? (
                 <ul className="reveal grid gap-3 sm:grid-cols-2">
-                    {shown.map((p) => <PersonCard key={p.id} person={p} />)}
+                    {shown.map((p) => <PersonCard key={p.id} person={p} manage={managerId !== null && p.id !== managerId} />)}
                 </ul>
             ) : (
                 <Empty>{term ? `No one matches “${query.trim()}”.` : "No one here yet."}</Empty>
@@ -88,7 +103,7 @@ export function PeopleList({ people }: { people: Person[] }) {
     );
 }
 
-function PersonCard({ person: p }: { person: Person }) {
+function PersonCard({ person: p, manage }: { person: Person; manage: boolean }) {
     // "Economics and Mathematics · ’27"
     const study = [p.majors.join(" and "), p.classYear && `’${String(p.classYear).slice(2)}`].filter(Boolean).join(" · ");
     const work = [
@@ -96,24 +111,39 @@ function PersonCard({ person: p }: { person: Person }) {
         p.analystOn.length > 0 && `Analyst · ${p.analystOn.join(", ")}`,
     ].filter(Boolean).join("  ·  ");
 
+    const body = (
+        <>
+            <Avatar name={p.name} size={44} />
+            <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2">
+                    <span className="truncate text-[15px] font-medium">{p.name}</span>
+                    {p.role === "eboard" && <Pill tone="accent">E-board</Pill>}
+                    {p.role === "alumni" && <Pill tone="gold">Alumni</Pill>}
+                    {p.invited && <Pill>Invited</Pill>}
+                    {p.disabled && <Pill>Disabled</Pill>}
+                </p>
+                <p className="truncate text-[13px] text-muted-foreground">{study || p.email}</p>
+                {work && <p className="mt-0.5 truncate text-[13px]" title={work}>{work}</p>}
+            </div>
+        </>
+    );
+    // room on the right for the menu button, which sits beside the link, not inside it
+    const card = cn("surface flex h-full items-center gap-3.5 p-4", manage && "pr-14");
+
     return (
-        <li>
-            <Link
-                href={`/hub/members/${p.id}`}
-                className="surface flex h-full items-center gap-3.5 p-4 transition outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary"
-            >
-                <Avatar name={p.name} size={44} />
-                <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2">
-                        <span className="truncate text-[15px] font-medium">{p.name}</span>
-                        {p.role === "eboard" && <Pill tone="accent">E-board</Pill>}
-                        {p.role === "alumni" && <Pill tone="gold">Alumni</Pill>}
-                        {p.invited && <Pill>Invited</Pill>}
-                    </p>
-                    <p className="truncate text-[13px] text-muted-foreground">{study || p.email}</p>
-                    {work && <p className="mt-0.5 truncate text-[13px]" title={work}>{work}</p>}
-                </div>
-            </Link>
+        <li className="relative">
+            {p.disabled ? (
+                // a disabled person's profile isn't shown to anyone, so the card doesn't link
+                <div className={cn(card, "opacity-70")}>{body}</div>
+            ) : (
+                <Link
+                    href={`/hub/members/${p.id}`}
+                    className={cn(card, "transition outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary")}
+                >
+                    {body}
+                </Link>
+            )}
+            {manage && <PersonMenu person={p} />}
         </li>
     );
 }

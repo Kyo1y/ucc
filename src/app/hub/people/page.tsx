@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageContainer, PageHeader } from "@/components/hub/ui";
 import { getCurrentMember } from "@/lib/auth";
-import { listMembers } from "@/lib/members";
+import { listDisabledMembers, listMembers } from "@/lib/members";
 import { listActiveProjects, listProjectMembers } from "@/lib/projects";
 import { plural } from "../projects/summary";
 import { PeopleList, type Person } from "./people-list";
@@ -26,7 +26,13 @@ async function PeopleContent() {
 
     // built from the cached loaders the projects page uses, so assigning someone,
     // taking them off a project or editing a profile already clears what this reads
-    const [members, projects] = await Promise.all([listMembers(), listActiveProjects()]);
+    const eboard = viewer.role === "eboard";
+    // disabled people only reach the e-board, in a tab of their own
+    const [members, disabled, projects] = await Promise.all([
+        listMembers(),
+        eboard ? listDisabledMembers() : [],
+        listActiveProjects(),
+    ]);
     const teams = await Promise.all(projects.map((p) => listProjectMembers(p.id)));
 
     // "current" = on an open or ongoing project and not taken off it
@@ -39,12 +45,13 @@ async function PeopleContent() {
         }
     });
 
-    const people: Person[] = members.map((m) => ({
+    const people: Person[] = [...members, ...disabled].map((m) => ({
         id: m.id,
         name: m.name,
         email: m.email,
         role: m.role,
         invited: m.status === "invited",
+        disabled: m.status === "disabled",
         majors: m.majors,
         classYear: m.classYear,
         leads: leads.get(m.id) ?? [],
@@ -54,17 +61,19 @@ async function PeopleContent() {
     // signs the e-board's fallback invite draft
     const inviterName = members.find((m) => m.id === viewer.id)?.name ?? "";
 
-    const alumni = people.filter((p) => p.role === "alumni").length;
-    const subtitle = `${plural(people.length - alumni, "member")} · ${alumni} alumni`;
+    const listed = people.filter((p) => !p.disabled);
+    const alumni = listed.filter((p) => p.role === "alumni").length;
+    const subtitle = `${plural(listed.length - alumni, "member")} · ${alumni} alumni`;
 
     return (
         <PageContainer>
             <PageHeader
                 title="People"
                 subtitle={subtitle}
-                action={viewer.role === "eboard" ? <AddPersonDialog inviterName={inviterName} /> : undefined}
+                action={eboard ? <AddPersonDialog inviterName={inviterName} /> : undefined}
             />
-            <PeopleList people={people} />
+            {/* the e-board gets a menu on every card but their own */}
+            <PeopleList people={people} managerId={eboard ? viewer.id : null} />
         </PageContainer>
     );
 }

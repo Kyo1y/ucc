@@ -49,3 +49,23 @@ export async function listMembers() {
     .where(ne(members.status, "disabled"))
     .orderBy(asc(members.name));
 }
+
+// people the e-board disabled; only the e-board's Disabled tab on People shows them
+export async function listDisabledMembers() {
+    "use cache";
+    cacheTag("members");
+
+    return await db.select({
+        id: members.id,
+        name: members.name,
+        email: members.email,
+        phone: members.phone,
+        role: members.role,
+        status: members.status,
+        majors: members.majors,
+        classYear: members.classYear,
+    })
+    .from(members)
+    .where(eq(members.status, "disabled"))
+    .orderBy(asc(members.name));
+}
