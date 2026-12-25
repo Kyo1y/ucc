@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { cacheTag } from "next/cache";
-import { projects, projectMembers, clients, members } from "@/db/schema";
+import { projects, projectMembers, members } from "@/db/schema";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 export async function listActiveProjects() {

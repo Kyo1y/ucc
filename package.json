@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest",
     "test:run": "vitest run",
-    "email": "email dev --dir src/email/templates --port 3001"
+    "email": "email dev --dir src/email/templates --port 3001",
+    "typecheck": "pnpm tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
