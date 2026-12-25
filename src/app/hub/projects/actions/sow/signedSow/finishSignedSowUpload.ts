@@ -76,16 +76,14 @@ export async function finishSignedSowUploadAction(input: FinishSignedSowUploadIn
     const { id: driveFileId } = (await status.json()) as { id: string };
 
     // Drive's own details, not the browser's: where the file is, what it is, how big
-    const file = await getFile({ action: "getFile", issuedAt: Date.now(), fileId: driveFileId });
+    const file = await getFile({ fileId: driveFileId });
     if (!file.ok) return { ok: false, res: "drive_error" };
-    const details = file.res as {
-        name: string; mimeType: string; size: number | null; parents: string[]; webViewLink: string; trashed: boolean;
-    };
+    const details = file.res;
 
     const project = (await listAllProjects()).find((p) => p.id === projectId);
     if (!project) return { ok: false, res: "project_not_found" };
 
-    const drop = () => trashFile({ action: "trash", issuedAt: Date.now(), fileId: driveFileId });
+    const drop = () => trashFile({ fileId: driveFileId });
 
     // the session URL could point to any upload; only accept this project's signed SOW
     if (

@@ -50,7 +50,7 @@ export async function deleteTaskAction(input: DeleteTaskInput): Promise<DeleteTa
     // the DB rows are gone; a failed Drive trash must not fail the completed delete
     const driveFileIds = taskFiles.flatMap((f) => f.driveFileId ? [f.driveFileId] : []);
     const results = await Promise.allSettled(driveFileIds.map((fileId) =>
-        trashFile({ action: "trash", issuedAt: Date.now(), fileId }),
+        trashFile({ fileId }),
     ));
     for (const r of results) {
         if (r.status === "rejected" || !r.value.ok) {

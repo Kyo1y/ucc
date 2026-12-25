@@ -57,7 +57,7 @@ export async function removeDeliverableAction(input: RemoveDeliverableInput): Pr
     if (removed.res.driveFileIds.length > 0) {
         const results = await Promise.allSettled(
             (removed.res.driveFileIds as string[]).map((fileId) =>
-                trashFile({ action: "trash", issuedAt: Date.now(), fileId }),
+                trashFile({ fileId }),
             ),
         );
         for (const r of results) {

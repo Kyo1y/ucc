@@ -48,7 +48,7 @@ export async function reopenSowAction(input: ReopenSowInput): Promise<ReopenSowR
     // signed copy (still at "mark ready") or it was a pasted link. A failed trash
     // leaves an orphan in Drive but must not fail the reopen that already happened
     if (signedFile?.driveFileId) {
-        const trashed = await trashFile({ action: "trash", issuedAt: Date.now(), fileId: signedFile.driveFileId })
+        const trashed = await trashFile({ fileId: signedFile.driveFileId })
             .catch((e: unknown) => ({ ok: false, res: e }));
         if (!trashed.ok) {
             console.error("Trashing the reopened SOW's signed copy failed", trashed.res);

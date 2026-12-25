@@ -66,13 +66,11 @@ export async function startSignedSowUploadAction(input: StartSignedSowUploadInpu
     let folderId = project.driveFolderId;
     if (!folderId) {
         const folder = await createProjectFolder({
-            action: "createProjectFolder",
-            issuedAt: Date.now(),
             projectId,
             projectName: project.name,
         });
         if (!folder.ok) return { ok: false, res: "drive_error" };
-        folderId = folder.res as string;
+        folderId = folder.res;
 
         const saved = await updateProject({ id: projectId, driveFolderId: folderId });
         if (!saved.ok) return { ok: false, res: "project_not_found" };
@@ -89,8 +87,6 @@ export async function startSignedSowUploadAction(input: StartSignedSowUploadInpu
         ];
         if (team.length > 0) {
             const shared = await shareFile({
-                action: "share",
-                issuedAt: Date.now(),
                 fileId: folderId,
                 scope: "reader",
                 emails: team.map((m) => m.email),
@@ -98,7 +94,7 @@ export async function startSignedSowUploadAction(input: StartSignedSowUploadInpu
             // a missing share doesn't block the upload; performRequest logs a failed request,
             // and Apps Script reports each email that couldn't be added
             const results = shared.ok
-                ? (shared.res as ({ ok: true; res: { email: string; permissionId: string } } | { ok: false; res: unknown })[])
+                ? shared.res
                 : [];
             const failed = results.filter((r) => !r.ok);
             if (failed.length > 0) console.error("Sharing the project folder failed for", failed);
@@ -112,8 +108,6 @@ export async function startSignedSowUploadAction(input: StartSignedSowUploadInpu
     }
 
     const upload = await createUploadUrl({
-        action: "upload",
-        issuedAt: Date.now(),
         folderId,
         fileName,
         mimeType,

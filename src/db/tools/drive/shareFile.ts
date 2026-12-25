@@ -1,8 +1,8 @@
 import { zShareFileInput, type ShareFileInput } from "./types/shareFileInput";
 import { performRequest } from "./performRequest";
-import type { WriteRes } from "../types/writeRes";
+import { DriveResponse, DriveResultMap } from "./types/driveResponse";
 
-export async function shareFile(input: ShareFileInput): Promise<WriteRes> {
+export async function shareFile(input: ShareFileInput): Promise<DriveResponse<DriveResultMap["share"]>> {
     const parsedInput = zShareFileInput.safeParse(input);
     if (!parsedInput.success) {
         console.error("Input Validation Failed", parsedInput.error.issues);
@@ -14,5 +14,6 @@ export async function shareFile(input: ShareFileInput): Promise<WriteRes> {
             }
         };
     };
-    return await performRequest(parsedInput);
+
+    return await performRequest("share", parsedInput.data);
 };

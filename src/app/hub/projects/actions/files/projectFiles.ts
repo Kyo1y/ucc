@@ -78,7 +78,7 @@ export async function startProjectUploadAction(input: z.input<typeof zUpload>): 
     if (!project) return { ok: false, res: "project_not_ongoing" };
     if (!project.driveFolderId) return { ok: false, res: "drive_error" };
     const upload = await createUploadUrl({
-        action: "upload", issuedAt: Date.now(), folderId: project.driveFolderId, fileName, mimeType, sizeBytes,
+        folderId: project.driveFolderId, fileName, mimeType, sizeBytes,
     });
     return upload.ok ? { ok: true, res: upload.res } : { ok: false, res: "drive_error" };
 }
@@ -100,9 +100,9 @@ export async function finishProjectUploadAction(input: z.input<typeof zFinish>):
     if (!status.ok) return { ok: false, res: "drive_error" };
     const { id: driveFileId } = await status.json() as { id: string };
 
-    const result = await getFile({ action: "getFile", issuedAt: Date.now(), fileId: driveFileId });
+    const result = await getFile({ fileId: driveFileId });
     if (!result.ok) return { ok: false, res: "drive_error" };
-    const file = result.res as { name: string; mimeType: string; size: number | null; parents: string[]; webViewLink?: string; trashed: boolean };
+    const file = result.res;
     // Accept only an actual upload into this project's folder.
     if (!project.driveFolderId || !file.parents.includes(project.driveFolderId) || file.trashed ||
         file.size !== sizeBytes || !file.mimeType || !file.name) {
@@ -122,7 +122,7 @@ export async function finishProjectUploadAction(input: z.input<typeof zFinish>):
     if (!created.ok) {
         // A retry can point to a file already attached by an earlier successful finish.
         if (created.res !== "file_already_exists") {
-            await trashFile({ action: "trash", issuedAt: Date.now(), fileId: driveFileId });
+            await trashFile({ fileId: driveFileId });
         }
         return { ok: false, res: created.res };
     }

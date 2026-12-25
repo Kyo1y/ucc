@@ -1,8 +1,9 @@
-import { zGetFileInput, type GetFileInput } from "./types/getFileInput";
+import { zGetFileInput, GetFileInput } from "./types/getFileInput";
 import { performRequest } from "./performRequest";
-import type { WriteRes } from "../types/writeRes";
+import { DriveResponse, DriveResultMap } from "./types/driveResponse";
 
-export async function getFile(input: GetFileInput): Promise<WriteRes> {
+
+export async function getFile(input: GetFileInput): Promise<DriveResponse<DriveResultMap["getFile"]>> {
     const parsedInput = zGetFileInput.safeParse(input);
     if (!parsedInput.success) {
         console.error("Input Validation Failed", parsedInput.error.issues);
@@ -14,5 +15,6 @@ export async function getFile(input: GetFileInput): Promise<WriteRes> {
             }
         };
     };
-    return await performRequest(parsedInput);
+
+    return await performRequest("getFile", parsedInput.data);
 };
