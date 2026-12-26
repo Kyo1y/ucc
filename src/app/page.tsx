@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button";
+import { SignInButton } from "@/components/sign-in-btn";
 
 export default function Home() {
-  return <Button>It works</Button>;
+  return <SignInButton />;
 }

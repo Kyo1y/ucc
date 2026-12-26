@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
 export const zRemovePermissionsInput = z.object({
-    action: z.literal('removePermissions'),
-    issuedAt: z.number(),
     fileId: z.string(),
     emailPermissionPairs: z.array(z.object({
         email: z.string(),

@@ -1,8 +1,8 @@
 import { zRemovePermissionsInput, type RemovePermissionsInput } from "./types/removePermissionsInput";
 import { performRequest } from "./performRequest";
-import type { WriteRes } from "../types/writeRes";
+import { DriveResponse, DriveResultMap } from "./types/driveResponse";
 
-export async function removeUserPermissions(input: RemovePermissionsInput): Promise<WriteRes> {
+export async function removeUserPermissions(input: RemovePermissionsInput): Promise<DriveResponse<DriveResultMap["removePermissions"]>> {
     const parsedInput = zRemovePermissionsInput.safeParse(input);
     if (!parsedInput.success) {
         console.error("Input Validation Failed", parsedInput.error.issues);
@@ -14,5 +14,6 @@ export async function removeUserPermissions(input: RemovePermissionsInput): Prom
             }
         };
     };
-    return await performRequest(parsedInput);
+
+    return await performRequest("removePermissions", parsedInput.data);
 };

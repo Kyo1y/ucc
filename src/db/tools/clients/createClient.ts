@@ -4,7 +4,8 @@ import { WriteRes } from "../types/writeRes";
 
 type CreateClientInput = Pick<
     typeof clients.$inferInsert,
-    "name" | "email" | "phone"
+    "name" | "email" | "phone" | "contactName"
+    | "secondaryContactName" | "secondaryEmail" | "secondaryPhone"
 >;
 
 export async function createClient(input: CreateClientInput): Promise<WriteRes> {
