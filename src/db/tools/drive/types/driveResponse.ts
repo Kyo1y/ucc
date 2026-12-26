@@ -4,12 +4,6 @@ export type DriveResponse<T> = {
     ok: false, res: unknown
 };
 
-type DriveError = {  
-    status: number, 
-    message: string, 
-    reason?: string 
-};
-
 type PermissionsResult = Array<DriveResponse<{ email: string, permissionId: string }>>
 
 export interface DriveResultMap {
