@@ -80,3 +80,26 @@ jobs:
           - run: pnpm install --frozen-lockfile
           - run: pnpm drizzle-kit migrate
 
+    migrate-prod:
+        needs: [checks, migrations]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        environment: prod
+        concurrency:
+          group: migrate-prod
+        env:
+          DB_ENV: prod
+          PROD_DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+        steps:
+          - uses: actions/checkout@v7
+
+          - uses: pnpm/action-setup@v6
+
+          - uses: actions/setup-node@v7
+            with:
+              node-version: 24
+              cache: pnpm
+            
+          - run: pnpm install --frozen-lockfile
+          - run: pnpm drizzle-kit migrate
+
