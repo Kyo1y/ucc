@@ -39,7 +39,6 @@ export const members = pgTable("members", {
     classYear: integer("class_year"),
     // when they finished or skipped the first sign-in onboarding; null sends them to /welcome
     onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
-    nickname: text("nickname"),
 },
 (t) => [
     uniqueIndex("members_email_lower_unique").on(sql`lower(${t.email})`),
