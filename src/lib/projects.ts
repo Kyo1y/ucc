@@ -64,5 +64,3 @@ export async function listAllProjects() {
     return await db.select().from(projects)
     .orderBy(desc(projects.createdAt));
 }
-
-export const broken: number = "not";
