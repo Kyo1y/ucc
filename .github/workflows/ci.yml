@@ -38,7 +38,7 @@ jobs:
             options: --health-cmd pg_isready --health-interval 5s --health-retries 10
         env:
           DB_ENV: local
-          LOCAL_DIRECT_URL: postgressql://postgres:postgres@localhost:5432/postgres
+          LOCAL_DIRECT_URL: postgresql://postgres:postgres@localhost:5432/postgres
         steps:
           - uses: actions/checkout@v7
 
@@ -56,3 +56,27 @@ jobs:
           - run: pnpm drizzle-kit generate
 
           - run: git diff --exit-code drizzle
+
+    migrate-staging:
+        needs: [checks, migrations]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+        runs-on: ubuntu-latest
+        environment: staging
+        concurrency:
+          group: migrate-staging
+        env:
+          DB_ENV: staging
+          STAGING_DIRECT_URL: ${{ secrets.STAGING_DIRECT_URL }}
+        steps:
+          - uses: actions/checkout@v7
+
+          - uses: pnpm/action-setup@v6
+
+          - uses: actions/setup-node@v7
+            with:
+              node-version: 24
+              cache: pnpm
+            
+          - run: pnpm install --frozen-lockfile
+          - run: pnpm drizzle-kit migrate
+
